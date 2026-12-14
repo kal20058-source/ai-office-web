@@ -99,9 +99,18 @@ button.mode.on, button.pill.on { background: var(--navy); color: #fff; border-co
 #extend-btn { background: var(--cream); border-color: var(--lime-deep); font-weight: 700; }
 
 header, #briefing, #controls, #status-line, #composer { flex: none; }
+/* 상단 패널 묶음(브리핑·결론·안건·설정): 자리가 모자라면 이 영역만 스크롤된다.
+   대화창과 입력창은 그 몫을 항상 확보해 화면에 남는다. */
+#top-panels {
+  flex: 0 1 auto;
+  min-height: 96px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
 /* 대화창은 어떤 화면에서도 280px 밑으로 눌리지 않게 한다.
-   상단 패널(브리핑·결론·안건·설정)이 펼쳐져 #room(100dvh)을 넘기면
-   대화창을 줄이는 대신 페이지가 스크롤되고, 입력창은 바닥에 붙어 따라온다. */
+   상단 패널이 아무리 많아도 대화창을 줄이지 않고,
+   모자란 높이는 #top-panels 스크롤(또는 페이지 스크롤)로 흘려보낸다. */
 #feed { flex: 1 1 auto; min-height: 280px; overflow-y: auto; padding: 14px 12px; -webkit-overflow-scrolling: touch; }
 .msg { display: flex; margin: 10px 0; }
 .msg.web { justify-content: flex-end; }
