@@ -1859,6 +1859,10 @@ function openSheet(no){
   document.getElementById("sheet").classList.add("on");
 }
 function closeSheet(){ document.getElementById("sheet").classList.remove("on"); }
+function openSheetHtml(html){
+  document.getElementById("sheetBody").innerHTML = html;
+  document.getElementById("sheet").classList.add("on");
+}
 function feeAct(act){
   const no = UI.sheetNo; const s = BY_NO[no]; if(!s) return;
   const ov = LS.get("kxt.fee."+no, null) || {};
@@ -2096,7 +2100,7 @@ window.addEventListener("resize", function(){ clearTimeout(window.__wr); window.
     sb.addEventListener("click", function(){
       const curUrl = SYNC.getUrl();
       const curPin = SYNC.getPin();
-      openSheet(
+      openSheetHtml(
         '<h3>☁️ 웹·모바일 실시간 동기화</h3>' +
         '<p class="sm">Google 시트(KXT_World_DB) 서버 주소가 기본으로 들어 있어 접속 PIN만 입력하면 바로 동기화됩니다. 계정 이양 등으로 서버를 바꿀 때는 위 URL을 새 주소로 교체하세요.</p>' +
         '<div class="field"><label>Apps Script 웹 앱 URL (/exec)</label><input id="shSyncUrl" type="url" placeholder="https://script.google.com/macros/s/.../exec" value="' + esc(curUrl) + '"></div>' +
