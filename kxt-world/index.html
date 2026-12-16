@@ -351,7 +351,7 @@ html[data-wide] .facegrid{grid-template-columns:repeat(6,1fr)}
 .facecard .nm{display:block;margin-top:6px;font-size:11.5px;font-weight:800;color:var(--ink);line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .facecard .no{display:block;font-family:"Barlow Condensed",sans-serif;font-size:10px;color:var(--muted);letter-spacing:.14em}
 .facecard .belt-dot{position:absolute;top:12px;left:12px;width:11px;height:11px;border-radius:50%;border:1px solid rgba(59,47,36,.4);box-shadow:0 0 0 2px rgba(255,255,255,.75)}
-.facecard .tm{position:absolute;right:9px;bottom:37px;background:var(--primary);color:#fff;font-family:"Barlow Condensed",sans-serif;font-size:11px;font-weight:700;padding:1px 6px;border-radius:999px;letter-spacing:.05em}
+.facecard .tm{position:absolute;top:12px;right:9px;background:var(--primary);color:#fff;font-family:"Barlow Condensed",sans-serif;font-size:11px;font-weight:700;padding:1px 6px;border-radius:999px;letter-spacing:.05em;box-shadow:0 1px 3px rgba(59,47,36,.25)}
 .facecard .tm.late{background:var(--amber)}
 .padbox{margin-top:12px;border-top:1px dashed var(--line);padding-top:10px}
 .padbox>summary{list-style:none;cursor:pointer;font-size:12px;font-weight:700;color:var(--primary);padding:4px 0}
@@ -1778,7 +1778,7 @@ function attSheetHtml(date){
     }).join("");
     return '<div class="card tight">'+
       '<div class="card-h"><h3>'+esc(c.name)+' <span class="muted sm">'+esc(c.ko)+'</span></h3>'+
-        '<span class="meta">'+c2.present+c2.late+' / '+roster.length+'</span></div>'+
+        '<span class="meta">'+(c2.present+c2.late)+' / '+roster.length+'</span></div>'+
       '<div>'+rows+'</div></div>';
   }).join("");
   return '<div class="kpis" style="grid-template-columns:repeat(4,1fr)">'+
@@ -2409,7 +2409,7 @@ function openStudentForm(no){
   '<div class="form-sec-title">수강료</div>' +
   '<div class="row2"><div class="field"><label>수강료 시작일 (필수)</label><input type="date" id="stFeeStart" value="' + esc(p.fee_start || "") + '"></div>' +
   '<div class="field"><label>수강료 만료일 (필수)</label><input type="date" id="stFeeEnd" value="' + esc(p.fee_end || "") + '"></div></div>' +
-  '<div class="field"><label>수강료 금액 (QR, 필수)</label><input type="number" min="0" inputmode="numeric" id="stFeeAmount" value="' + esc(p.fee_amount === "" || p.fee_amount == null ? "" : String(p.fee_amount)) + '" placeholder="예: 150"></div>' +
+  '<div class="field"><label>수강료 금액 (QR · 비워 두어도 됩니다)</label><input type="number" min="0" inputmode="numeric" id="stFeeAmount" value="' + esc(p.fee_amount === "" || p.fee_amount == null ? "" : String(p.fee_amount)) + '" placeholder="예: 150"></div>' +
   '<div class="form-sec-title">보호자 · 동의</div>' +
   '<div class="row2"><div class="field"><label>보호자 이름 (선택)</label><input id="stGuardianName" value="' + esc(p.guardian_name || "") + '" autocomplete="off"></div>' +
   '<div class="field"><label>보호자 언어</label><select id="stGuardianLang">' + langOptionsHtml(p.guardian_lang || "English") + '</select></div></div>' +
@@ -2507,7 +2507,7 @@ function saveStudentForm(dupConfirmed){
   if(!fee_start) return showErr("수강료 시작일을 입력하세요");
   if(!fee_end) return showErr("수강료 만료일을 입력하세요");
   if(fee_end < fee_start) return showErr("수강료 만료일이 시작일보다 빠릅니다");
-  if(fee_amount_raw === "" || isNaN(Number(fee_amount_raw)) || Number(fee_amount_raw) < 0) return showErr("수강료 금액을 숫자로 입력하세요 (QR)");
+  if(fee_amount_raw !== "" && (isNaN(Number(fee_amount_raw)) || Number(fee_amount_raw) < 0)) return showErr("수강료 금액은 숫자로 입력하세요 (비워 두어도 됩니다)");
 
   if(!dupConfirmed){
     const dups = findDuplicateStudents({ no: mode === "edit" ? editing : "", name: name, birth: birth, phone: guardian_phone });
@@ -2532,7 +2532,7 @@ function saveStudentForm(dupConfirmed){
   const oldP = oldS ? profileOf(oldS) : null;
   const p = {
     no: no, name: name, name_en: name_en, cls: cls, joined: joined, belt: belt,
-    fee_start: fee_start, fee_end: fee_end, fee_amount: Number(fee_amount_raw),
+    fee_start: fee_start, fee_end: fee_end, fee_amount: fee_amount_raw === "" ? "" : Number(fee_amount_raw),
     birth: birth, guardian_name: guardian_name, guardian_phone: guardian_phone, guardian_lang: guardian_lang,
     consent_notice: consent_notice, consent_photo: consent_photo, memo: memo, active: active,
     created_at: oldP ? (oldP.created_at || now) : now,
@@ -2827,17 +2827,23 @@ function canShowPhoto(s){ return !!(s && s.no && s.consent_photo && isActive(s) 
 function initialsOf(name){
   const s = String(name == null ? "" : name).trim();
   if(!s) return "?";
+  if(/[가-힣]/.test(s)) return s.slice(0, 1);
   const parts = s.split(/\s+/);
   if(parts.length > 1) return (parts[0].charAt(0) + parts[1].charAt(0)).toUpperCase();
   return s.slice(0, 2).toUpperCase();
+}
+function isLightHex(hex){
+  const h = String(hex || "").replace("#", "");
+  if(h.length !== 6) return true;
+  const r = parseInt(h.slice(0, 2), 16), g = parseInt(h.slice(2, 4), 16), b = parseInt(h.slice(4, 6), 16);
+  return (0.299 * r + 0.587 * g + 0.114 * b) > 150;
 }
 function beltHexOf(s){
   try { return beltHex(beltOf(s)) || "#B9A88C"; } catch(e){ return "#B9A88C"; }
 }
 function avatarHtml(s, extraClass){
   const col = beltHexOf(s);
-  const light = ["#FFFFFF","#F2C230","#B9A88C"].indexOf(col) >= 0;
-  return '<span class="avatar' + (extraClass ? " " + extraClass : "") + '" style="background:' + col + ';color:' + (light ? "#3B2F24" : "#FFFFFF") + '">' + esc(initialsOf(s && s.name ? s.name : "")) + '</span>';
+  return '<span class="avatar' + (extraClass ? " " + extraClass : "") + '" style="background:' + col + ';color:' + (isLightHex(col) ? "#3B2F24" : "#FFFFFF") + '">' + esc(initialsOf(s && s.name ? s.name : "")) + '</span>';
 }
 function photoPrevInner(no, name){
   const d = no ? photoOf(no) : "";
