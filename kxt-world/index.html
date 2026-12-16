@@ -317,6 +317,25 @@ html[data-wide] .att-cols{display:grid;grid-template-columns:1.3fr .9fr;gap:12px
 .sync-pill.ok{border-color:#7FC1A6;background:#E0F2EA;color:#0F6B57}
 .sync-pill.busy{border-color:#D6B96A;background:#F7EDD2;color:#7A5A12}
 .sync-pill.err{border-color:#DFA79F;background:#FBE5E2;color:#A32218}
+
+/* ── 수련생 등록·수정 (2026-12-16) ── */
+.pin-warn{max-width:1120px;margin:0 auto;padding:8px 14px;background:#FBE5E2;border:1px solid #E2A9A1;border-radius:0 0 12px 12px;color:#8E1F17;font-size:12px;font-weight:700;text-align:center}
+html[data-wide] .pin-warn{margin-left:216px}
+.roster-row{display:flex;align-items:center;gap:8px;padding:8px 2px;border-bottom:1px solid var(--line)}
+.roster-row:last-child{border-bottom:0}
+.roster-row .rmain{flex:1 1 0;min-width:0}
+.roster-row .rname{font-size:13.5px;font-weight:700;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.roster-row .rsub{font-size:11px;color:var(--muted);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.roster-row.off .rname{text-decoration:line-through;color:var(--muted)}
+.roster-row.off .rsub{opacity:.75}
+.badge-off{flex:0 0 auto;font-size:10px;font-weight:800;letter-spacing:.02em;padding:2px 7px;border-radius:999px;background:#FBE5E2;border:1px solid #E2A9A1;color:#A32218}
+.form-err{display:none;background:#FBE6E3;border:1px solid #E3AFA8;color:#8E1F17;border-radius:10px;padding:9px 11px;font-size:12px;font-weight:700;margin-bottom:9px}
+.form-err.on{display:block}
+.dup-warn{background:#F9F0D2;border:1px solid #DDC48B;color:#6B4A08;border-radius:12px;padding:10px 11px;font-size:12px;line-height:1.5}
+.form-sec-title{font-family:"Barlow Condensed",Pretendard,sans-serif;font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--primary);margin:12px 0 7px;padding-top:9px;border-top:1px dashed var(--line)}
+.check-row{display:flex;gap:14px;flex-wrap:wrap;margin:2px 0 9px}
+.check{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--ink);font-weight:600}
+.check input{width:auto;height:16px;padding:0;margin:0}
 </style>
 </head>
 <body>
@@ -342,6 +361,7 @@ html[data-wide] .att-cols{display:grid;grid-template-columns:1.3fr .9fr;gap:12px
     <path d="M0 14c70-4 150-6 220-3 62 2 118 4 180 1v4H0z" fill="#1D4ED8" opacity=".85"/>
   </svg>
 </header>
+<div class="pin-warn" id="pinWarn" style="display:none">⚠️ 접속 PIN 미연결 — 이 기기에만 저장됩니다. 상단 ☁️ 버튼을 눌러 연결하세요.</div>
 
 <nav class="tabs" id="tabs" aria-label="주요 메뉴">
   <button type="button" data-go="dash" aria-current="true">
@@ -626,7 +646,7 @@ const SYNC = {
     });
     STUDENTS.forEach(function(s){
       const ov = LS.rawGet("kxt.fee."+s.no, null);
-      push("students", { id:"student:"+s.no, no:s.no, name:s.name, class_id:s.cls, due_date:s.pd||null, due_text:s.pdText||"", belt: beltOf(s)||"", active: s.active !== false });
+      push("students", studentSyncRecord(s));
       push("payments", { id:"payment:"+s.no, student_no:s.no, class_id:s.cls,
         due_date: ov ? (ov.pd || null) : (s.pd || null),
         status_override: (ov && ov.status) ? ov.status : null,
@@ -661,7 +681,16 @@ const SYNC = {
     if(!rec) return null;
     const str = function(v){ return v == null ? "" : String(v); };
     if(collection === "classes") return { id:rec.id, class_id:str(rec.class_id), name:str(rec.name), ko:str(rec.ko), code:str(rec.code), tab:str(rec.tab), fee:Number(rec.fee)||0, days:str(rec.days), time:str(rec.time) };
-    if(collection === "students") return { id:rec.id, no:str(rec.no), name:str(rec.name), class_id:str(rec.class_id), due_date:rec.due_date == null ? null : String(rec.due_date), due_text:str(rec.due_text), belt:str(rec.belt), active:rec.active !== false };
+    if(collection === "students") return {
+      id:rec.id, no:str(rec.no), name:str(rec.name), class_id:str(rec.class_id),
+      due_date:rec.due_date == null ? null : String(rec.due_date), due_text:str(rec.due_text), belt:str(rec.belt), active:rec.active !== false,
+      name_en:str(rec.name_en), joined:str(rec.joined), fee_start:str(rec.fee_start), fee_end:str(rec.fee_end),
+      fee_amount:(rec.fee_amount === "" || rec.fee_amount == null) ? "" : (Number(rec.fee_amount) || 0),
+      birth:str(rec.birth), guardian_lang:str(rec.guardian_lang),
+      consent_notice:!!rec.consent_notice, consent_photo:!!rec.consent_photo,
+      memo:str(rec.memo), updated_by:str(rec.updated_by),
+      history:Array.isArray(rec.history) ? rec.history.slice(-10) : []
+    };
     if(collection === "payments") return { id:rec.id, student_no:str(rec.student_no), class_id:str(rec.class_id), due_date:rec.due_date == null ? null : String(rec.due_date), status_override:rec.status_override == null ? null : String(rec.status_override), note:str(rec.note) };
     if(collection === "attendance") return { id:rec.id, class_id:str(rec.class_id), student_no:str(rec.student_no), date:str(rec.date), present:rec.present !== false };
     if(collection === "promotions") return { id:rec.id, student_no:str(rec.student_no), date:str(rec.date), belt:str(rec.belt) };
@@ -734,9 +763,14 @@ const SYNC = {
   },
   updatePendingBadge(){
     const n = SYNC.getQueue().length;
-    if(!SYNC.getPin()){ SYNC.setBadge("", "☁️ PIN 입력"); return; }
+    if(!SYNC.getPin()){
+      SYNC.setBadge("", "☁️ PIN 입력");
+      if(typeof updatePinBanner === "function") updatePinBanner();
+      return;
+    }
     if(n) SYNC.setBadge("err", "⚠️ 오프라인 " + n);
     else SYNC.setBadge("", "☁️ 대기");
+    if(typeof updatePinBanner === "function") updatePinBanner();
   },
   async syncNow(){
     if(!SYNC.getUrl()) return false;
@@ -881,14 +915,53 @@ const SYNC = {
         });
         saveSettings(st);
       }
-      /* students */
+      /* students (띠 + 등록·수정 프로필) */
       if(byCol.students){
+        const reg = regAll();
         byCol.students.forEach(function(rec){
-          const s = BY_NO[rec.no]; if(!s) return;
-          const cur = beltOf(s) || "";
-          const next = rec.deleted ? "" : (rec.belt || "");
-          if(cur === next) return;
-          if(next) LS.set("kxt.belt."+rec.no, next); else LS.del("kxt.belt."+rec.no);
+          if(rec.deleted) return;
+          const no = String(rec.no || ""); if(!/^\d{3}$/.test(no)) return;
+          let s = BY_NO[no];
+          if(!s && !rec.name) return;
+          if(s){
+            const cur = beltOf(s) || "";
+            const next = rec.belt || "";
+            if(cur !== next){ if(next) LS.set("kxt.belt."+no, next); else LS.del("kxt.belt."+no); }
+          }
+          const local = (reg[no] && !reg[no].moved_to) ? reg[no] : null;
+          const remoteTs = rec.updated_at || "";
+          const localTs = (local && local.updated_at) ? local.updated_at : "";
+          const extra = !!(rec.joined || rec.name_en || rec.fee_start || rec.fee_end || rec.birth || rec.memo || rec.updated_by ||
+            (Array.isArray(rec.history) && rec.history.length) || rec.active === false || rec.guardian_lang ||
+            rec.consent_notice || rec.consent_photo || !s ||
+            (rec.name && rec.name !== s.name) || (rec.class_id && rec.class_id !== s.cls) ||
+            (rec.fee_amount !== "" && rec.fee_amount != null));
+          if(!extra) return;
+          if(localTs && SYNC.cmp(remoteTs, localTs) <= 0) return;
+          const p = {
+            no: no, name: rec.name || (s ? s.name : ""), name_en: rec.name_en || "",
+            cls: (rec.class_id && CLS_BY_ID[rec.class_id]) ? rec.class_id : (s ? s.cls : "junior"),
+            joined: rec.joined || "", belt: rec.belt || (s ? beltOf(s) : ""),
+            fee_start: rec.fee_start || "", fee_end: rec.fee_end || rec.due_date || "",
+            fee_amount: (rec.fee_amount === "" || rec.fee_amount == null) ? "" : Number(rec.fee_amount),
+            birth: rec.birth || "",
+            guardian_name: (local && local.guardian_name) || "", guardian_phone: (local && local.guardian_phone) || "",
+            guardian_lang: rec.guardian_lang || "", consent_notice: rec.consent_notice ? 1 : 0, consent_photo: rec.consent_photo ? 1 : 0,
+            memo: rec.memo || "", active: rec.active === false ? 0 : 1,
+            created_at: (local && local.created_at) || rec.created_at || SYNC.now(), updated_at: rec.updated_at || SYNC.now(),
+            updated_by: rec.updated_by || "", history: Array.isArray(rec.history) ? rec.history.slice(-PROFILE_HISTORY_MAX) : ((local && local.history) || []),
+            custom: local ? !!local.custom : !s
+          };
+          reg[no] = p;
+          LS.rawSet(PROFILE_KEY, reg);
+          if(!s){
+            s = studentFromProfile(p); s.active = p.active !== 0;
+            STUDENTS.push(s);
+            STUDENTS.sort(function(a,b){ return a.no < b.no ? -1 : a.no > b.no ? 1 : 0; });
+            BY_NO[no] = s;
+          } else {
+            applyProfileToStudent(s, p);
+          }
         });
       }
       /* payments */
@@ -1032,16 +1105,135 @@ function pdToISO(t){
   const dd = String(Math.min(Number(m[1]), new Date(yr, mi+1, 0).getDate())).padStart(2,"0");
   return yr + "-" + String(mi+1).padStart(2,"0") + "-" + dd;
 }
+/* ═══ 수련생 등록·수정 레지스트리 (kxt.students.reg) ═══ */
+const PROFILE_KEY = "kxt.students.reg";
+const PROFILE_HISTORY_MAX = 30;
+function regAll(){
+  const r = LS.rawGet(PROFILE_KEY, null);
+  return (r && typeof r === "object" && !Array.isArray(r)) ? r : {};
+}
+function isActive(s){ return !s || s.active !== false; }
+function studentFromProfile(p){
+  return {
+    no: p.no, name: p.name, cls: p.cls, pdText: "", pd: p.fee_end || null, beltSeed: p.belt || "", seedAtt: [], custom: true,
+    active: !(p.active === 0 || p.active === "0" || p.active === false),
+    name_en: p.name_en || "", joined: p.joined || "", fee_start: p.fee_start || "", fee_amount: p.fee_amount,
+    birth: p.birth || "", guardian_name: p.guardian_name || "", guardian_phone: p.guardian_phone || "",
+    guardian_lang: p.guardian_lang || "", consent_notice: p.consent_notice ? 1 : 0, consent_photo: p.consent_photo ? 1 : 0,
+    memo: p.memo || "", created_at: p.created_at || "", updated_at: p.updated_at || "", updated_by: p.updated_by || "",
+    history: Array.isArray(p.history) ? p.history.slice() : []
+  };
+}
+function applyProfileToStudent(s, p){
+  s.name = p.name; s.cls = p.cls; s.pd = p.fee_end || null; s.pdText = "";
+  s.active = !(p.active === 0 || p.active === "0" || p.active === false);
+  s.name_en = p.name_en || ""; s.joined = p.joined || ""; s.fee_start = p.fee_start || ""; s.fee_amount = p.fee_amount;
+  s.birth = p.birth || ""; s.guardian_name = p.guardian_name || ""; s.guardian_phone = p.guardian_phone || "";
+  s.guardian_lang = p.guardian_lang || ""; s.consent_notice = p.consent_notice ? 1 : 0; s.consent_photo = p.consent_photo ? 1 : 0;
+  s.memo = p.memo || ""; s.created_at = p.created_at || ""; s.updated_at = p.updated_at || ""; s.updated_by = p.updated_by || "";
+  s.history = Array.isArray(p.history) ? p.history.slice() : [];
+}
 const STUDENTS = ROSTER.map(function(r){
-  return { no:r[0], name:r[1], cls:r[2], pdText:r[3], pd:pdToISO(r[3]), beltSeed:r[4], seedAtt:r[5] };
+  return { no:r[0], name:r[1], cls:r[2], pdText:r[3], pd:pdToISO(r[3]), beltSeed:r[4], seedAtt:r[5], active:true, custom:false };
 });
-const BY_NO = {}; STUDENTS.forEach(function(s){ BY_NO[s.no]=s; });
 const CLS_BY_ID = {}; CLASSES.forEach(function(c){ CLS_BY_ID[c.id]=c; });
+(function applyStudentRegistry(){
+  const reg = regAll();
+  /* 번호가 바뀐 옛 출석부 행은 숨김 */
+  for(let i=STUDENTS.length-1;i>=0;i--){ const mv = reg[STUDENTS[i].no]; if(mv && mv.moved_to) STUDENTS.splice(i,1); }
+  STUDENTS.forEach(function(s){
+    const p = reg[s.no]; if(!p || p.moved_to) return;
+    applyProfileToStudent(s, p);
+  });
+  /* 새로 등록했거나 번호가 바뀐 수련생 */
+  Object.keys(reg).forEach(function(no){
+    const p = reg[no]; if(!p || p.moved_to || !p.name) return;
+    if(STUDENTS.some(function(x){ return x.no === no; })) return;
+    STUDENTS.push(studentFromProfile(p));
+  });
+  STUDENTS.sort(function(a,b){ return a.no < b.no ? -1 : a.no > b.no ? 1 : 0; });
+})();
+const BY_NO = {}; STUDENTS.forEach(function(s){ BY_NO[s.no]=s; });
 function clsName(id){ const c=CLS_BY_ID[id]; return c ? c.ko : id; }
 function clsEn(id){ const c=CLS_BY_ID[id]; return c ? c.name : id; }
 function ofClass(id){ return STUDENTS.filter(function(s){ return s.cls===id; }); }
 function beltOf(s){ return LS.get("kxt.belt."+s.no, s.beltSeed || ""); }
 function studentLabel(s){ return s.name + " · " + clsName(s.cls); }
+function profileOf(s){
+  const base = {
+    no: s.no, name: s.name, name_en: s.name_en || "", cls: s.cls, joined: s.joined || "", belt: beltOf(s),
+    fee_start: s.fee_start || "", fee_end: (s.pd || ""), fee_amount: (s.fee_amount === 0 || s.fee_amount) ? s.fee_amount : "",
+    birth: s.birth || "", guardian_name: s.guardian_name || "", guardian_phone: s.guardian_phone || "",
+    guardian_lang: s.guardian_lang || "", consent_notice: s.consent_notice ? 1 : 0, consent_photo: s.consent_photo ? 1 : 0,
+    memo: s.memo || "", active: s.active === false ? 0 : 1,
+    created_at: s.created_at || "", updated_at: s.updated_at || "", updated_by: s.updated_by || "",
+    history: Array.isArray(s.history) ? s.history : [], custom: !!s.custom
+  };
+  const p = regAll()[s.no];
+  if(p && !p.moved_to){
+    Object.keys(base).forEach(function(k){ if(p[k] !== undefined) base[k] = p[k]; });
+  }
+  base.active = (base.active === 0 || base.active === "0" || base.active === false) ? 0 : 1;
+  base.consent_notice = base.consent_notice ? 1 : 0;
+  base.consent_photo = base.consent_photo ? 1 : 0;
+  return base;
+}
+function feeAmountOf(s){
+  const p = profileOf(s);
+  if(p.fee_amount !== "" && p.fee_amount != null && !isNaN(Number(p.fee_amount))) return Number(p.fee_amount);
+  return clsFee(s.cls);
+}
+function usedStudentNos(){ const used = {}; STUDENTS.forEach(function(s){ used[s.no] = 1; }); return used; }
+function suggestFreeNo(){
+  const used = usedStudentNos();
+  for(let n=1; n<=999; n++){ const no = String(n).padStart(3,"0"); if(!used[no]) return no; }
+  return "";
+}
+function normalizePhone(p){ return String(p == null ? "" : p).replace(/\D/g, ""); }
+function normalizeName(n){ return String(n == null ? "" : n).trim().toUpperCase().replace(/\s+/g, " "); }
+function maskPhone(p){
+  const s = String(p == null ? "" : p).trim(); if(!s) return "";
+  const digits = s.replace(/\D/g, "");
+  if(digits.length <= 4) return "••••";
+  const tail = digits.slice(-4);
+  const head = digits.slice(0, Math.min(3, digits.length - 4));
+  return (s.charAt(0) === "+" ? "+" : "") + head + " •••• " + tail;
+}
+function ageOf(b){
+  if(!b) return "";
+  const d = parseISO(b); if(isNaN(d.getTime())) return "";
+  const t = new Date(); let age = t.getFullYear() - d.getFullYear();
+  const m = t.getMonth() - d.getMonth();
+  if(m < 0 || (m === 0 && t.getDate() < d.getDate())) age--;
+  return age >= 0 ? age + "세" : "";
+}
+function findDuplicateStudents(cand){
+  const out = [];
+  const cn = normalizeName(cand.name), cb = String(cand.birth || "").trim(), cp = normalizePhone(cand.phone);
+  STUDENTS.forEach(function(s){
+    if(cand.no && s.no === cand.no) return;
+    const p = profileOf(s);
+    const reasons = [];
+    if(cb && p.birth && cb === String(p.birth).trim() && cn && normalizeName(p.name) === cn) reasons.push("이름 + 생년월일 일치");
+    if(cp && p.guardian_phone && normalizePhone(p.guardian_phone) === cp) reasons.push("보호자 번호 일치");
+    if(reasons.length) out.push({ s: s, reason: reasons.join(", ") + (isActive(s) ? "" : " · 퇴원 기록") });
+  });
+  return out;
+}
+function studentSyncRecord(s){
+  const p = profileOf(s);
+  return {
+    id:"student:"+s.no, no:s.no, name:s.name, class_id:s.cls, due_date:s.pd||null, due_text:s.pdText||"",
+    belt: beltOf(s)||"", active: isActive(s),
+    name_en:p.name_en||"", joined:p.joined||"", fee_start:p.fee_start||"", fee_end:p.fee_end||"",
+    fee_amount:(p.fee_amount === "" || p.fee_amount == null) ? "" : (Number(p.fee_amount) || 0),
+    birth:p.birth||"", guardian_lang:p.guardian_lang||"",
+    consent_notice:p.consent_notice ? true : false, consent_photo:p.consent_photo ? true : false,
+    memo:p.memo||"", updated_by:p.updated_by||"", history:(p.history || []).slice(-10)
+    /* 보호자 이름·WhatsApp 번호는 시트 비저장(민감정보) — 레코드에 넣지 않음 */
+  };
+}
+function studentOptionLabel(x){ return x.name + " (" + x.no + ")" + (isActive(x) ? "" : " [퇴원]"); }
 
 /* ═══ 설정 ═════════════════════════════════════ */
 function settings(){
@@ -1136,7 +1328,7 @@ function feeCounts(){
 function feeSum(){
   const st = settings(); let sum = 0, unpaid = 0;
   STUDENTS.forEach(function(s){
-    const fee = clsFee(s.cls); if(!fee) return;
+    const fee = feeAmountOf(s); if(!fee) return;
     sum += fee;
     const f = feeOf(s); if(f.status==="over" || f.status==="none" || f.status==="soon") unpaid += fee;
   });
@@ -1183,7 +1375,8 @@ const UI = {
   memoNo: "013",
   calMonth: "2026-12",
   calDay: null,
-  healthNo: "079"
+  healthNo: "079",
+  rosterQuery: ""
 };
 
 /* ═══ 공용 UI ══════════════════════════════════ */
@@ -1302,7 +1495,8 @@ function renderDash(){
         '<button class="btn ghost sm" style="width:100%;margin-top:10px" data-go="schedule">도장 일정</button>'+
       '</div>'+
     '</div>'+
-  '</div>';
+  '</div>'+
+  rosterCard();
 }
 
 /* ═══ ② 출결 관리 ══════════════════════════════ */
@@ -1310,6 +1504,7 @@ function renderAttend(){
   const cls = UI.attCls, date = UI.attDate;
   const list = attList(cls, date);
   const roster = ofClass(cls);
+  const rosterN = roster.filter(isActive).length;
   const on = list.length;
 
   const clsChips = CLASSES.map(function(c){
@@ -1322,25 +1517,26 @@ function renderAttend(){
 
   const batch = ''+
     '<div class="card tight">'+
-      '<div class="batch-head"><span class="cnt">'+on+' / '+roster.length+' 출석</span>'+
+      '<div class="batch-head"><span class="cnt">'+on+' / '+rosterN+' 출석</span>'+
         '<span style="display:flex;gap:6px">'+
         '<button class="btn sm" data-attall="1">전체 출석</button>'+
         '<button class="btn sm ghost" data-attall="0">초기화</button></span></div>'+
       '<div class="att-list">'+roster.map(function(s){
         const isOn = list.indexOf(s.no) >= 0;
-        return '<div class="att-row"><span class="sno">'+s.no+'</span><span class="att-name">'+esc(s.name)+'</span>'+beltChip(beltOf(s))+
-          '<span class="att-toggle"><button class="tbtn'+(isOn?" on":"")+'" data-atttoggle="'+s.no+'">'+(isOn?"출석":"미체크")+'</button></span></div>';
+        const on = isActive(s);
+        return '<div class="att-row'+(on?"":" off")+'"><span class="sno">'+s.no+'</span><span class="att-name"'+(on?"":' style="text-decoration:line-through;color:var(--muted)"')+'>'+esc(s.name)+'</span>'+(on?"":'<span class="badge-off">퇴원</span>')+beltChip(beltOf(s))+
+          '<span class="att-toggle">'+(on?'<button class="tbtn'+(isOn?" on":"")+'" data-atttoggle="'+s.no+'">'+(isOn?"출석":"미체크")+'</button>':'<button class="tbtn" disabled>퇴원</button>')+'</span></div>';
       }).join("")+'</div>'+
     '</div>';
 
   const kioskCls = UI.kioskCls || "all";
-  const kioskRoster = kioskCls === "all" ? STUDENTS : ofClass(kioskCls);
+  const kioskRoster = (kioskCls === "all" ? STUDENTS : ofClass(kioskCls)).filter(isActive);
   const kioskList = kioskRoster.filter(function(s){ return attHas(s.cls, date, s.no); });
   const kioskTabs = [{id:"all", tab:"전체"}].concat(CLASSES.map(function(c){ return {id:c.id, tab:c.tab || c.name}; }));
   const kiosk = ''+
     '<div class="card tight kiosk">'+
       '<div class="chips kiosk-tabs" id="kioskTabs" role="tablist" aria-label="반 선택">'+kioskTabs.map(function(t){
-        return '<button type="button" role="tab" class="chip" data-kioskcls="'+t.id+'" aria-pressed="'+(t.id===kioskCls)+'">'+esc(t.tab)+'<span class="cnt">'+(t.id==="all"?STUDENTS.length:ofClass(t.id).length)+'</span></button>';
+        return '<button type="button" role="tab" class="chip" data-kioskcls="'+t.id+'" aria-pressed="'+(t.id===kioskCls)+'">'+esc(t.tab)+'<span class="cnt">'+(t.id==="all"?STUDENTS.filter(isActive).length:ofClass(t.id).filter(isActive).length)+'</span></button>';
       }).join("")+'</div>'+
       '<div class="disp"><div class="dnum" id="kDisp">'+esc(kioskBuf||"—")+'</div><div class="dlbl">수련생 고유번호 3자리</div></div>'+
       '<div class="pad">'+
@@ -1375,7 +1571,7 @@ function renderAttend(){
 let kioskBuf = "";
 /* ═══ ③ 수련비 ═════════════════════════════════ */
 function waText(s){
-  const f = feeOf(s), fee = clsFee(s.cls);
+  const f = feeOf(s), fee = feeAmountOf(s);
   const lines = [
     "안녕하세요, KIM'S XTREME TAEKWONDO QATAR입니다.",
     s.name + " 수련생 수련비 납부 안내드립니다.",
@@ -1471,7 +1667,7 @@ function renderPromo(){
 
   const options = CLASSES.map(function(c){
     return '<optgroup label="'+esc(c.name)+'">'+ofClass(c.id).map(function(x){
-      return '<option value="'+x.no+'"'+(x.no===s.no?" selected":"")+'>'+esc(x.name)+' ('+x.no+')</option>';
+      return '<option value="'+x.no+'"'+(x.no===s.no?" selected":"")+'>'+esc(studentOptionLabel(x))+'</option>';
     }).join("")+'</optgroup>';
   }).join("");
 
@@ -1519,7 +1715,7 @@ function renderNotice(){
   const memos = notesOf(s.no);
   const options = CLASSES.map(function(c){
     return '<optgroup label="'+esc(c.name)+'">'+ofClass(c.id).map(function(x){
-      return '<option value="'+x.no+'"'+(x.no===s.no?" selected":"")+'>'+esc(x.name)+' ('+x.no+')</option>';
+      return '<option value="'+x.no+'"'+(x.no===s.no?" selected":"")+'>'+esc(studentOptionLabel(x))+'</option>';
     }).join("")+'</optgroup>';
   }).join("");
 
@@ -1626,7 +1822,7 @@ function renderHealth(){
   const recs = healthOf(s.no).slice().sort(function(a,b){ return a.date < b.date ? -1 : 1; });
   const options = CLASSES.map(function(c){
     return '<optgroup label="'+esc(c.name)+'">'+ofClass(c.id).map(function(x){
-      return '<option value="'+x.no+'"'+(x.no===s.no?" selected":"")+'>'+esc(x.name)+' ('+x.no+')</option>';
+      return '<option value="'+x.no+'"'+(x.no===s.no?" selected":"")+'>'+esc(studentOptionLabel(x))+'</option>';
     }).join("")+'</optgroup>';
   }).join("");
 
@@ -1893,12 +2089,254 @@ function copyText(t){
   } else manual();
 }
 
+
+/* ═══ 수련생 명단 · 신규 등록 · 정보 수정 (2026-12-16) ═══ */
+function rosterCard(){
+  const activeN = STUDENTS.filter(isActive).length;
+  const offN = STUDENTS.length - activeN;
+  const rows = STUDENTS.map(function(s){
+    const p = profileOf(s);
+    const on = isActive(s);
+    const hay = (s.name + " " + (p.name_en || "") + " " + s.no + " " + clsName(s.cls)).toLowerCase();
+    const sub = [clsName(s.cls)];
+    if(p.joined) sub.push("입회 " + shortDate(p.joined));
+    if(p.guardian_phone) sub.push("보호자 " + (p.guardian_name ? p.guardian_name + " · " : "") + maskPhone(p.guardian_phone));
+    else if(p.guardian_name) sub.push("보호자 " + p.guardian_name);
+    return '<div class="roster-row' + (on ? "" : " off") + '" data-roster="' + s.no + '" data-hay="' + esc(hay) + '">' +
+      '<span class="sno">' + s.no + '</span>' +
+      '<div class="rmain"><div class="rname">' + esc(s.name) + (p.name_en && p.name_en !== s.name ? ' <span class="muted sm">' + esc(p.name_en) + '</span>' : '') + '</div>' +
+      '<div class="rsub">' + esc(sub.join(" · ")) + '</div></div>' +
+      (on ? '' : '<span class="badge-off">퇴원</span>') +
+      beltChip(beltOf(s)) +
+      '<button type="button" class="btn sm" data-studentedit="' + s.no + '">정보 수정</button>' +
+    '</div>';
+  }).join("");
+  return '' +
+  '<div class="card" id="rosterCard">' +
+    '<div class="card-h"><h3>수련생 명단</h3><span class="meta">재원 ' + activeN + (offN ? ' · 퇴원 ' + offN : '') + ' · 전체 ' + STUDENTS.length + '</span></div>' +
+    '<div style="display:flex;gap:8px;align-items:center;margin-bottom:8px">' +
+      '<input id="rosterSearch" type="search" placeholder="이름·번호·반으로 찾기" value="' + esc(UI.rosterQuery || "") + '" style="flex:1 1 0">' +
+      '<button type="button" class="btn solid sm" data-studentadd="1" style="flex:0 0 auto;white-space:nowrap">+ 신규 수련생</button>' +
+    '</div>' +
+    '<div class="roster-list" style="max-height:440px;overflow:auto">' + (rows || '<div class="empty"><b>수련생이 없습니다</b>+ 신규 수련생으로 등록하세요.</div>') + '</div>' +
+    '<div class="tiny muted" style="margin-top:8px">보호자 연락처는 목록·상세에서 마스킹 표시되며 클라우드 시트에는 저장하지 않습니다.</div>' +
+  '</div>';
+}
+function classOptionsHtml(sel){
+  return CLASSES.map(function(c){
+    return '<option value="' + c.id + '"' + (c.id === sel ? ' selected' : '') + '>' + esc(c.tab || c.name) + '</option>';
+  }).join("");
+}
+function beltOptionsHtml(sel){
+  return '<option value=""' + (sel ? '' : ' selected') + '>미기재</option>' +
+    BELTS.map(function(b){ return '<option value="' + b + '"' + (b === sel ? ' selected' : '') + '>' + b + '</option>'; }).join("");
+}
+function langOptionsHtml(sel){
+  const langs = ["English", "한국어", "العربية", "हिन्दी", "اردو", "Filipino", "Other"];
+  if(sel && langs.indexOf(sel) < 0) langs.push(sel);
+  return langs.map(function(l){ return '<option value="' + esc(l) + '"' + (l === sel ? ' selected' : '') + '>' + esc(l) + '</option>'; }).join("");
+}
+function openStudentForm(no){
+  const isEdit = !!no && !!BY_NO[no];
+  const s = isEdit ? BY_NO[no] : null;
+  const p = s ? profileOf(s) : {
+    no: suggestFreeNo(), name: "", name_en: "", cls: "junior", joined: todayISO(), belt: "WHITE",
+    fee_start: todayISO(), fee_end: addMonth(todayISO(), 1), fee_amount: clsFee("junior") || "",
+    birth: "", guardian_name: "", guardian_phone: "", guardian_lang: "English",
+    consent_notice: 1, consent_photo: 1, memo: "", active: 1, history: [], updated_at: "", updated_by: ""
+  };
+  if(!isEdit && (p.fee_amount === "" || p.fee_amount == null) && clsFee(p.cls)) p.fee_amount = clsFee(p.cls);
+  if(isEdit){
+    /* 기존 출석부 명단에 없던 필수 항목은 오늘 날짜·반 수강료로 기본값을 채워 둔다(화면에서 수정 가능) */
+    if(!p.joined) p.joined = todayISO();
+    if(!p.fee_start) p.fee_start = todayISO();
+    if(!p.fee_end) p.fee_end = addMonth(todayISO(), 1);
+    if((p.fee_amount === "" || p.fee_amount == null) && clsFee(p.cls)) p.fee_amount = clsFee(p.cls);
+  }
+  const hist = (p.history || []).slice(-5).reverse();
+  const html = '' +
+  '<div class="grab"></div>' +
+  '<h3>' + (isEdit ? '수련생 정보 수정' : '+ 신규 수련생 등록') + ' <span class="muted sm">' + (isEdit ? esc(s.no) : '신규') + '</span></h3>' +
+  '<div class="sm muted" style="margin-bottom:10px">' + (isEdit ?
+    esc(p.name) + ' · ' + esc(clsName(p.cls)) + ' · 최근 수정 ' + esc((p.updated_at || '').slice(0, 16).replace('T', ' ')) + (p.updated_by ? ' (' + esc(p.updated_by) + ')' : '') :
+    '필수 항목을 채우면 출결·수련비·승급·태권카드에 바로 반영됩니다.') + '</div>' +
+  (SYNC.hasPin() ? '' : '<div class="dup-warn" style="margin-bottom:9px">⚠️ PIN 미연결 — 지금은 이 기기에만 저장되고, 연결 전까지 클라우드로 전송되지 않습니다.</div>') +
+  '<div class="form-err" id="stFormErr"></div>' +
+  '<div id="stDupWarn"></div>' +
+  '<div class="form-sec-title">기본 정보</div>' +
+  '<div class="field"><label>이름 (필수)</label><input id="stName" value="' + esc(p.name) + '" placeholder="예: HONG GILDONG" autocomplete="off"></div>' +
+  '<div class="field"><label>영문/병기 이름 (선택)</label><input id="stNameEn" value="' + esc(p.name_en || "") + '" placeholder="예: HONG GILDONG" autocomplete="off"></div>' +
+  '<div class="row2"><div class="field"><label>반 (필수)</label><select id="stCls">' + classOptionsHtml(p.cls) + '</select></div>' +
+  '<div class="field"><label>고유번호 3자리 (필수)</label><input id="stNo" inputmode="numeric" maxlength="3" value="' + esc(p.no) + '" placeholder="000"></div></div>' +
+  '<div class="tiny muted" style="margin:-4px 0 8px" id="stNoHint">사용 중이거나 퇴원한 번호는 재사용할 수 없습니다. <button type="button" class="btn sm" data-suggestno="1" style="padding:3px 8px;margin-left:4px">빈 번호 추천</button></div>' +
+  '<div class="row2"><div class="field"><label>입회일 (필수)</label><input type="date" id="stJoined" value="' + esc(p.joined || "") + '"></div>' +
+  '<div class="field"><label>현재 띠 (필수)</label><select id="stBelt">' + beltOptionsHtml(p.belt) + '</select></div></div>' +
+  '<div class="row2"><div class="field"><label>생년월일 (선택)</label><input type="date" id="stBirth" value="' + esc(p.birth || "") + '"></div>' +
+  '<div class="field"><label>나이 (자동)</label><input id="stAge" value="' + esc(ageOf(p.birth)) + '" readonly placeholder="생년월일 입력 시 자동"></div></div>' +
+  '<div class="form-sec-title">수강료</div>' +
+  '<div class="row2"><div class="field"><label>수강료 시작일 (필수)</label><input type="date" id="stFeeStart" value="' + esc(p.fee_start || "") + '"></div>' +
+  '<div class="field"><label>수강료 만료일 (필수)</label><input type="date" id="stFeeEnd" value="' + esc(p.fee_end || "") + '"></div></div>' +
+  '<div class="field"><label>수강료 금액 (QR, 필수)</label><input type="number" min="0" inputmode="numeric" id="stFeeAmount" value="' + esc(p.fee_amount === "" || p.fee_amount == null ? "" : String(p.fee_amount)) + '" placeholder="예: 150"></div>' +
+  '<div class="form-sec-title">보호자 · 동의</div>' +
+  '<div class="row2"><div class="field"><label>보호자 이름 (선택)</label><input id="stGuardianName" value="' + esc(p.guardian_name || "") + '" autocomplete="off"></div>' +
+  '<div class="field"><label>보호자 언어</label><select id="stGuardianLang">' + langOptionsHtml(p.guardian_lang || "English") + '</select></div></div>' +
+  '<div class="field"><label>보호자 WhatsApp 번호 (선택 · 마스킹 표시 · 시트 비저장)</label><input id="stGuardianPhone" type="tel" value="' + esc(p.guardian_phone || "") + '" placeholder="+974 5555 1234" autocomplete="off"></div>' +
+  (p.guardian_phone ? '<div class="tiny muted" style="margin:-4px 0 8px">표시용 마스킹: ' + esc(maskPhone(p.guardian_phone)) + '</div>' : '') +
+  '<div class="check-row"><label class="check"><input type="checkbox" id="stConsentNotice"' + (p.consent_notice ? ' checked' : '') + '> 알림(공지·메모) 수신 동의</label>' +
+  '<label class="check"><input type="checkbox" id="stConsentPhoto"' + (p.consent_photo ? ' checked' : '') + '> 사진 촬영·활용 동의</label></div>' +
+  '<div class="field"><label>메모 (선택)</label><textarea id="stMemo" rows="2" placeholder="예: 발차기 자세 교정 중">' + esc(p.memo || "") + '</textarea></div>' +
+  '<div class="field"><label>상태</label><select id="stActive"><option value="1"' + (p.active ? ' selected' : '') + '>재원 (active = 1)</option><option value="0"' + (!p.active ? ' selected' : '') + '>퇴원 (active = 0 · 키오스크 출석 비활성)</option></select></div>' +
+  (isEdit && hist.length ? '<div class="tiny muted" style="margin:2px 0 8px">최근 변경: ' + hist.map(function(h){ return esc((h.at || "").slice(0, 10)) + ' ' + esc(h.by || "") + ' ' + esc(h.action || ""); }).join(' / ') + '</div>' : '') +
+  '<div class="row2" style="margin-top:6px"><button type="button" class="btn ghost" data-close="1">취소</button>' +
+  '<button type="button" class="btn solid" id="stSaveBtn" data-studentsave="1" data-mode="' + (isEdit ? "edit" : "new") + '" data-editing="' + (isEdit ? esc(no) : "") + '">' + (isEdit ? "정보 저장" : "등록하기") + '</button></div>';
+  openSheetHtml(html);
+  const birthEl = document.getElementById("stBirth");
+  if(birthEl) birthEl.addEventListener("change", function(){ const a = document.getElementById("stAge"); if(a) a.value = ageOf(birthEl.value); });
+  const clsEl = document.getElementById("stCls");
+  if(clsEl) clsEl.addEventListener("change", function(){
+    if(isEdit) return;
+    const amtEl = document.getElementById("stFeeAmount");
+    if(amtEl && !amtEl.value) amtEl.value = clsFee(clsEl.value) || "";
+  });
+}
+function studentFormVal(id){ const el = document.getElementById(id); return el ? el.value : ""; }
+function migrateStudentNo(oldNo, newNo, reg){
+  const oldRec = reg[oldNo] || null;
+  const wasSeed = !oldRec || !oldRec.custom;
+  ["kxt.belt.", "kxt.fee.", "kxt.promo.", "kxt.note.", "kxt.health."].forEach(function(pre){
+    const v = LS.get(pre + oldNo, null);
+    if(v !== null){ LS.set(pre + newNo, v); LS.del(pre + oldNo); }
+  });
+  LS.keys("kxt.att.").forEach(function(k){
+    const arr = LS.get(k, []); if(!Array.isArray(arr)) return;
+    const i = arr.indexOf(oldNo);
+    if(i >= 0){ arr[i] = newNo; LS.set(k, arr.slice().sort()); }
+  });
+  const s = BY_NO[oldNo];
+  if(s){ delete BY_NO[oldNo]; s.no = newNo; BY_NO[newNo] = s; }
+  if(oldRec) delete reg[oldNo];
+  if(wasSeed) reg[oldNo] = { moved_to: newNo };
+}
+function saveStudentForm(dupConfirmed){
+  const btn = document.getElementById("stSaveBtn");
+  const mode = btn ? btn.getAttribute("data-mode") : "new";
+  const editing = btn ? (btn.getAttribute("data-editing") || "") : "";
+  function showErr(msg){
+    const e = document.getElementById("stFormErr");
+    if(e){ e.textContent = msg; e.classList.add("on"); }
+    toast(msg);
+  }
+  const name = studentFormVal("stName").trim();
+  const name_en = studentFormVal("stNameEn").trim();
+  const cls = studentFormVal("stCls");
+  const no = studentFormVal("stNo").trim();
+  const joined = studentFormVal("stJoined");
+  const belt = studentFormVal("stBelt");
+  const fee_start = studentFormVal("stFeeStart");
+  const fee_end = studentFormVal("stFeeEnd");
+  const fee_amount_raw = studentFormVal("stFeeAmount").trim();
+  const birth = studentFormVal("stBirth");
+  const guardian_name = studentFormVal("stGuardianName").trim();
+  const guardian_phone = studentFormVal("stGuardianPhone").trim();
+  const guardian_lang = studentFormVal("stGuardianLang");
+  const cnEl = document.getElementById("stConsentNotice");
+  const cpEl = document.getElementById("stConsentPhoto");
+  const consent_notice = cnEl && cnEl.checked ? 1 : 0;
+  const consent_photo = cpEl && cpEl.checked ? 1 : 0;
+  const memo = studentFormVal("stMemo").trim();
+  const active = studentFormVal("stActive") === "0" ? 0 : 1;
+
+  if(!name) return showErr("이름을 입력하세요");
+  if(!CLASSES.some(function(c){ return c.id === cls; })) return showErr("반을 선택하세요");
+  if(!/^\d{3}$/.test(no)) return showErr("고유번호는 3자리 숫자로 입력하세요 (예: 124)");
+  if(mode === "new"){
+    if(BY_NO[no]) return showErr("고유번호 " + no + " 은(는) 이미 사용 중입니다(퇴원 기록 포함). 다른 빈 번호를 사용하세요.");
+  } else if(no !== editing && BY_NO[no]){
+    return showErr("고유번호 " + no + " 은(는) 이미 사용 중입니다(퇴원 기록 포함).");
+  }
+  if(!joined) return showErr("입회일을 입력하세요");
+  if(!belt) return showErr("현재 띠를 선택하세요");
+  if(!fee_start) return showErr("수강료 시작일을 입력하세요");
+  if(!fee_end) return showErr("수강료 만료일을 입력하세요");
+  if(fee_end < fee_start) return showErr("수강료 만료일이 시작일보다 빠릅니다");
+  if(fee_amount_raw === "" || isNaN(Number(fee_amount_raw)) || Number(fee_amount_raw) < 0) return showErr("수강료 금액을 숫자로 입력하세요 (QR)");
+
+  if(!dupConfirmed){
+    const dups = findDuplicateStudents({ no: mode === "edit" ? editing : "", name: name, birth: birth, phone: guardian_phone });
+    if(dups.length){
+      const w = document.getElementById("stDupWarn");
+      if(w){
+        w.innerHTML = '<div class="dup-warn" style="margin-bottom:9px"><b>⚠️ 중복 후보 ' + dups.length + '명이 있습니다</b>' +
+          dups.map(function(d){ return '<div class="tiny" style="margin-top:4px">· ' + esc(d.s.no + ' ' + d.s.name + ' (' + clsName(d.s.cls) + ')') + ' — ' + esc(d.reason) + '</div>'; }).join("") +
+          '<div class="tiny" style="margin-top:6px">자동으로 합치지 않습니다. 같은 수련생이면 기존 수련생의 「정보 수정」을 이용하고, 다른 사람이면 별도로 저장하세요.</div>' +
+          '<div class="row2" style="margin-top:8px"><button type="button" class="btn sm" data-dupconfirm="0">취소</button>' +
+          '<button type="button" class="btn sm solid" data-studentsave="1" data-dup="1" data-mode="' + mode + '" data-editing="' + esc(editing) + '">중복 확인 · 별도 저장</button></div></div>';
+      }
+      toast("중복 후보를 확인하세요");
+      return;
+    }
+  }
+
+  const now = new Date().toISOString();
+  const by = UI.role === "coach" ? "사범" : "대표";
+  const reg = regAll();
+  const oldS = mode === "edit" ? BY_NO[editing] : null;
+  const oldP = oldS ? profileOf(oldS) : null;
+  const p = {
+    no: no, name: name, name_en: name_en, cls: cls, joined: joined, belt: belt,
+    fee_start: fee_start, fee_end: fee_end, fee_amount: Number(fee_amount_raw),
+    birth: birth, guardian_name: guardian_name, guardian_phone: guardian_phone, guardian_lang: guardian_lang,
+    consent_notice: consent_notice, consent_photo: consent_photo, memo: memo, active: active,
+    created_at: oldP ? (oldP.created_at || now) : now,
+    updated_at: now, updated_by: by,
+    history: (oldP && Array.isArray(oldP.history)) ? oldP.history.slice() : [],
+    custom: oldP ? !!oldP.custom : true
+  };
+  const labels = { name:"이름", name_en:"영문명", cls:"반", joined:"입회일", belt:"현재 띠", fee_start:"수강료 시작일", fee_end:"수강료 만료일", fee_amount:"수강료 금액", birth:"생년월일", guardian_name:"보호자 이름", guardian_phone:"보호자 연락처", guardian_lang:"보호자 언어", consent_notice:"알림 동의", consent_photo:"사진 동의", memo:"메모", active:"상태" };
+  const changed = [];
+  if(oldP){
+    Object.keys(labels).forEach(function(k){
+      if(String(oldP[k] == null ? "" : oldP[k]) !== String(p[k] == null ? "" : p[k])) changed.push(labels[k]);
+    });
+  }
+  p.history.push({ at: now, by: by, action: oldP ? "정보 수정" : "신규 등록", fields: oldP ? changed : ["신규 등록"] });
+  if(p.history.length > PROFILE_HISTORY_MAX) p.history = p.history.slice(-PROFILE_HISTORY_MAX);
+
+  if(mode === "edit" && no !== editing){
+    migrateStudentNo(editing, no, reg);
+    p.custom = true; /* 번호가 바뀐 기록은 새 번호로 저장 */
+  }
+  reg[no] = p;
+  const s = oldS || null;
+  if(mode === "new" || !s){
+    const ns = studentFromProfile(p);
+    STUDENTS.push(ns);
+    STUDENTS.sort(function(a,b){ return a.no < b.no ? -1 : a.no > b.no ? 1 : 0; });
+    BY_NO[no] = ns;
+  } else {
+    applyProfileToStudent(s, p);
+  }
+  LS.set(PROFILE_KEY, reg);
+  LS.set("kxt.belt." + no, belt);
+  const existingOv = LS.rawGet("kxt.fee." + no, null);
+  if(mode === "new" || existingOv){
+    LS.set("kxt.fee." + no, Object.assign({ pd: fee_end || null, status: null, note: "" }, existingOv || {}, { pd: fee_end || null }));
+  }
+  closeSheet();
+  if(mode === "new") UI.rosterQuery = "";
+  renderScreen();
+  updatePinBanner();
+  toast(oldP ? "수련생 정보를 저장했습니다" : "신규 수련생을 등록했습니다");
+  if(SYNC.hasPin()){ try { SYNC.syncNow(); } catch(e){} }
+}
+
 /* ═══ 렌더 ═════════════════════════════════════ */
 function renderScreen(){
   const map = { dash:renderDash, attend:renderAttend, fee:renderFee, promo:renderPromo, notice:renderNotice, schedule:renderSchedule, health:renderHealth };
   const el = document.getElementById("scr-"+UI.screen);
   if(!el) return;
   el.innerHTML = (map[UI.screen] || function(){ return ""; })();
+  if(typeof updatePinBanner === "function") updatePinBanner();
 }
 function go(screen){
   UI.screen = screen;
@@ -1915,6 +2353,16 @@ document.addEventListener("click", function(e){
   let n;
 
   if(hit("[data-close]")){ closeSheet(); return; }
+
+  if((n = hit("[data-studentadd]"))){ openStudentForm(null); return; }
+  if((n = hit("[data-studentedit]"))){ openStudentForm(n.getAttribute("data-studentedit")); return; }
+  if((n = hit("[data-studentsave]"))){ saveStudentForm(n.getAttribute("data-dup") === "1"); return; }
+  if((n = hit("[data-suggestno]"))){
+    const el = document.getElementById("stNo"); const sug = suggestFreeNo();
+    if(el && sug){ el.value = sug; toast("빈 번호 " + sug + " 을(를) 추천했습니다"); }
+    else toast("빈 번호가 없습니다");
+    return;
+  }
 
   if((n = hit("[data-go]"))){ go(n.getAttribute("data-go")); return; }
 
@@ -1935,16 +2383,18 @@ document.addEventListener("click", function(e){
   if((n = hit("[data-attday]"))){ UI.attDate = addDays(UI.attDate, Number(n.getAttribute("data-attday"))); UI.kioskMsg=null; renderScreen(); return; }
   if((n = hit("[data-atttoggle]"))){
     const no = n.getAttribute("data-atttoggle");
+    const s0 = BY_NO[no];
+    if(s0 && !isActive(s0)){ toast("퇴원 수련생은 출석을 기록할 수 없습니다"); return; }
     const isOn = toggleAtt(UI.attCls, UI.attDate, no);
     n.classList.toggle("on", isOn);
     n.textContent = isOn ? "출석" : "미체크";
     const head = document.querySelector(".batch-head .cnt");
-    if(head) head.textContent = attList(UI.attCls, UI.attDate).length + " / " + ofClass(UI.attCls).length + " 출석";
+    if(head) head.textContent = attList(UI.attCls, UI.attDate).length + " / " + ofClass(UI.attCls).filter(isActive).length + " 출석";
     return;
   }
   if((n = hit("[data-attall]"))){
     const on = n.getAttribute("data-attall") === "1";
-    setAtt(UI.attCls, UI.attDate, on ? ofClass(UI.attCls).map(function(s){ return s.no; }) : []);
+    setAtt(UI.attCls, UI.attDate, on ? ofClass(UI.attCls).filter(isActive).map(function(s){ return s.no; }) : []);
     renderScreen(); toast(on ? "전원 출석으로 표시했습니다" : "출석 기록을 비웠습니다"); return;
   }
   if((n = hit("[data-namegrid]"))){ UI.nameGrid = !UI.nameGrid; renderScreen(); return; }
@@ -2047,6 +2497,15 @@ document.addEventListener("change", function(e){
 });
 
 document.addEventListener("input", function(e){
+  if(e.target.id === "rosterSearch"){
+    UI.rosterQuery = e.target.value;
+    const q = e.target.value.trim().toLowerCase();
+    document.querySelectorAll("[data-roster]").forEach(function(row){
+      const hay = row.getAttribute("data-hay") || "";
+      row.style.display = (!q || hay.indexOf(q) >= 0) ? "" : "none";
+    });
+    return;
+  }
   if(e.target.id === "feeSearch"){
     const q = e.target.value.trim().toLowerCase();
     UI.feeQuery = e.target.value;
@@ -2065,6 +2524,7 @@ function kioskCheck(no){
     if(box){ box.className = "kiosk-msg on " + cls; box.textContent = text; }
   }
   if(!s){ msg("err", "번호 " + (no||"") + " 에 해당하는 수련생이 없습니다"); kioskBuf=""; const d=document.getElementById("kDisp"); if(d) d.textContent="—"; return; }
+  if(!isActive(s)){ msg("err", s.name + " 님은 퇴원 처리되어 키오스크 출석이 비활성화되어 있습니다"); kioskBuf=""; const dx=document.getElementById("kDisp"); if(dx) dx.textContent="—"; return; }
   if(UI.kioskCls && UI.kioskCls !== "all" && s.cls !== UI.kioskCls){
     msg("err", s.name + " 님은 " + clsName(UI.kioskCls) + " 수련생이 아닙니다"); kioskBuf=""; const d0=document.getElementById("kDisp"); if(d0) d0.textContent="—"; return;
   }
@@ -2082,6 +2542,10 @@ function kioskCheck(no){
 }
 
 /* ═══ 시작 ═════════════════════════════════════ */
+function updatePinBanner(){
+  const el = document.getElementById("pinWarn"); if(!el) return;
+  el.style.display = SYNC.hasPin() ? "none" : "block";
+}
 function setWide(){
   if(window.innerWidth >= 820) document.documentElement.setAttribute("data-wide","");
   else document.documentElement.removeAttribute("data-wide");
@@ -2119,6 +2583,7 @@ window.addEventListener("resize", function(){ clearTimeout(window.__wr); window.
         const p = document.getElementById("shSyncPin").value.trim();
         if(!p){ toast("접속 PIN을 입력하세요"); return; }
         try { localStorage.setItem("kxt.sync.url", u || SYNC_CFG.defaultUrl); localStorage.setItem("kxt.sync.pin", p); } catch(e){}
+        updatePinBanner();
         closeSheet();
         const ok = await SYNC.pull(false);
         if(!ok) return;
@@ -2142,6 +2607,7 @@ window.addEventListener("resize", function(){ clearTimeout(window.__wr); window.
   window.addEventListener("offline", function(){ SYNC.updatePendingBadge(); });
   setInterval(function(){ if(SYNC.getQueue().length && SYNC.hasPin() && navigator.onLine !== false) SYNC.flush(true); }, 20000);
   renderScreen();
+  updatePinBanner();
   if(SYNC.getUrl() && SYNC.hasPin()) SYNC.pull(true);
   else if(SYNC.getUrl()) SYNC.setBadge("", "☁️ PIN 입력");
   else SYNC.setBadge("", "☁️ 미설정");
