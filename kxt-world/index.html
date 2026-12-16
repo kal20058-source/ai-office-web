@@ -383,6 +383,7 @@ html[data-wide] .facegrid{grid-template-columns:repeat(6,1fr)}
 .csv-tbl tr.warn td{background:#F9F0D2}
 .csv-sum{display:flex;gap:7px;flex-wrap:wrap;margin-top:8px;font-size:11.5px}
 .csv-sum span{border:1px solid var(--line);border-radius:999px;padding:3px 9px;background:var(--surface);font-weight:700;color:var(--ink)}
+html[data-wide] .att-kpis{grid-template-columns:repeat(4,1fr)}
 </style>
 </head>
 <body>
@@ -1781,7 +1782,7 @@ function attSheetHtml(date){
         '<span class="meta">'+(c2.present+c2.late)+' / '+roster.length+'</span></div>'+
       '<div>'+rows+'</div></div>';
   }).join("");
-  return '<div class="kpis" style="grid-template-columns:repeat(4,1fr)">'+
+  return '<div class="kpis att-kpis">'+
       '<div class="kpi ok"><div class="k-lbl">출석</div><div class="k-val">'+all.present+'<small>명</small></div></div>'+
       '<div class="kpi"><div class="k-lbl">지각</div><div class="k-val">'+all.late+'<small>명</small></div></div>'+
       '<div class="kpi warn"><div class="k-lbl">결석</div><div class="k-val">'+all.absent+'<small>명</small></div></div>'+
