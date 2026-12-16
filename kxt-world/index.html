@@ -876,27 +876,41 @@ const SYNC = {
       if(byCol.students){
         byCol.students.forEach(function(rec){
           const s = BY_NO[rec.no]; if(!s) return;
-          if(rec.deleted || !rec.belt){ LS.del("kxt.belt."+rec.no); }
-          else LS.set("kxt.belt."+rec.no, rec.belt);
+          const cur = beltOf(s) || "";
+          const next = rec.deleted ? "" : (rec.belt || "");
+          if(cur === next) return;
+          if(next) LS.set("kxt.belt."+rec.no, next); else LS.del("kxt.belt."+rec.no);
         });
       }
       /* payments */
       if(byCol.payments){
         byCol.payments.forEach(function(rec){
-          if(rec.deleted){ LS.del("kxt.fee."+rec.student_no); return; }
-          LS.set("kxt.fee."+rec.student_no, { pd: rec.due_date || null, status: rec.status_override || null, note: rec.note || "" });
+          const s = BY_NO[rec.student_no]; if(!s) return;
+          if(rec.deleted){ if(LS.rawGet("kxt.fee."+rec.student_no, null) !== null) LS.del("kxt.fee."+rec.student_no); return; }
+          const ov = LS.rawGet("kxt.fee."+rec.student_no, null);
+          const cur = ov ? { pd: ov.pd || null, status: ov.status || null, note: ov.note || "" } : { pd: s.pd || null, status: null, note: "" };
+          const next = { pd: rec.due_date || null, status: rec.status_override || null, note: rec.note || "" };
+          if(cur.pd === next.pd && cur.status === next.status && cur.note === next.note) return;
+          LS.set("kxt.fee."+rec.student_no, next);
         });
       }
       /* attendance */
       if(byCol.attendance){
+        const groups = {};
         byCol.attendance.forEach(function(rec){
           const cls = rec.class_id, date = rec.date, no = rec.student_no;
           if(!CLS_BY_ID[cls] || !BY_NO[no]) return;
-          const cur = attList(cls, date);
-          const i = cur.indexOf(no);
-          if(rec.deleted || rec.present === false){ if(i >= 0) cur.splice(i, 1); }
-          else if(i < 0) cur.push(no);
-          setAtt(cls, date, cur);
+          const gk = cls + "|" + date;
+          const g = groups[gk] || (groups[gk] = { cls: cls, date: date, list: attList(cls, date) });
+          const i = g.list.indexOf(no);
+          if(rec.deleted || rec.present === false){ if(i >= 0) g.list.splice(i, 1); }
+          else if(i < 0) g.list.push(no);
+        });
+        Object.keys(groups).forEach(function(gk){
+          const g = groups[gk];
+          const before = attList(g.cls, g.date);
+          const same = before.length === g.list.length && before.every(function(x, i){ return x === g.list[i]; });
+          if(!same) setAtt(g.cls, g.date, g.list);
         });
       }
       /* promotions */
