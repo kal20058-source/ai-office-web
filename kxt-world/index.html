@@ -275,12 +275,12 @@ main{padding:0 0 18px}
 .axis-lbl{font-family:"Barlow Condensed",sans-serif;font-size:9.5px;fill:var(--muted);letter-spacing:.04em}
 
 /* ── tab bar / wide ─────────────────────── */
-.tabs{position:fixed;left:0;right:0;bottom:0;z-index:40;display:grid;grid-template-columns:repeat(7,1fr);
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:40;display:grid;grid-template-columns:repeat(8,1fr);
   background:var(--surface);background:color-mix(in srgb,var(--surface) 96%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
   border-top:1px solid var(--line);padding:6px 2px calc(4px + var(--safe));box-shadow:0 -4px 16px rgba(90,70,45,.06)}
 .tabs button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:5px 1px;border-radius:10px;color:var(--muted);min-width:0}
 .tabs button svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-.tabs button span{font-size:9px;font-weight:700;letter-spacing:-.02em;white-space:nowrap}
+.tabs button span{font-size:8.5px;font-weight:700;letter-spacing:-.03em;white-space:nowrap}
 .tabs button[aria-current="true"]{color:var(--primary)}
 .tabs button[aria-current="true"] svg{stroke:var(--primary)}
 .tabs button[aria-current="true"] span{color:var(--primary)}
@@ -336,6 +336,53 @@ html[data-wide] .pin-warn{margin-left:216px}
 .check-row{display:flex;gap:14px;flex-wrap:wrap;margin:2px 0 9px}
 .check{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--ink);font-weight:600}
 .check input{width:auto;height:16px;padding:0;margin:0}
+
+/* ── 키오스크 얼굴 카드 · 출석 시간 · CSV (2026-12-16) ── */
+.datebar button.mini{width:auto;padding:0 10px;font-size:11.5px;font-weight:700;font-family:Pretendard,system-ui,sans-serif}
+.facegrid{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin:10px 0 4px}
+html[data-wide] .facegrid{grid-template-columns:repeat(6,1fr)}
+.facecard{position:relative;border:1px solid var(--line);background:var(--surface);border-radius:14px;padding:7px 7px 8px;text-align:center;overflow:hidden;transition:transform .12s;min-width:0}
+.facecard:active{transform:scale(.96)}
+.facecard.on{border-color:#7DAF6E;box-shadow:inset 0 0 0 2px rgba(125,175,110,.32)}
+.facecard .ph{display:block;position:relative;width:100%;aspect-ratio:1/1;border-radius:10px;overflow:hidden;background:var(--tint)}
+.facecard .ph img{width:100%;height:100%;object-fit:cover;display:block}
+.avatar{display:grid;place-items:center;width:100%;height:100%;font-family:"Barlow Condensed",Pretendard,sans-serif;font-weight:700;font-size:29px;letter-spacing:.02em}
+.avatar.sm{font-size:14px;border-radius:7px;width:30px;height:30px;flex:0 0 auto}
+.facecard .nm{display:block;margin-top:6px;font-size:11.5px;font-weight:800;color:var(--ink);line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.facecard .no{display:block;font-family:"Barlow Condensed",sans-serif;font-size:10px;color:var(--muted);letter-spacing:.14em}
+.facecard .belt-dot{position:absolute;top:12px;left:12px;width:11px;height:11px;border-radius:50%;border:1px solid rgba(59,47,36,.4);box-shadow:0 0 0 2px rgba(255,255,255,.75)}
+.facecard .tm{position:absolute;right:9px;bottom:37px;background:var(--primary);color:#fff;font-family:"Barlow Condensed",sans-serif;font-size:11px;font-weight:700;padding:1px 6px;border-radius:999px;letter-spacing:.05em}
+.facecard .tm.late{background:var(--amber)}
+.padbox{margin-top:12px;border-top:1px dashed var(--line);padding-top:10px}
+.padbox>summary{list-style:none;cursor:pointer;font-size:12px;font-weight:700;color:var(--primary);padding:4px 0}
+.padbox>summary::-webkit-details-marker{display:none}
+.padbox>summary:before{content:"▸ "}
+.padbox[open]>summary:before{content:"▾ "}
+.att-time{flex:0 0 auto;font-family:"Barlow Condensed",sans-serif;font-size:12.5px;font-weight:700;color:var(--primary);letter-spacing:.04em;min-width:40px;text-align:right}
+.att-time.dim{color:var(--muted);font-weight:600;font-size:11px}
+.stt{flex:0 0 auto;font-size:10.5px;font-weight:800;padding:3px 8px;border-radius:999px;border:1px solid var(--line);white-space:nowrap;background:var(--tint);color:var(--muted);min-width:46px;text-align:center}
+.stt.present{background:#E3F0DC;border-color:#7DAF6E;color:#2C5A22}
+.stt.late{background:#FBEFD2;border-color:#DCC07B;color:#7A5A12}
+.stt.absent{background:#F8E1DE;border-color:#D9A39C;color:#8E1F17}
+.sheet-row{display:flex;align-items:center;gap:8px;padding:8px 2px;border-bottom:1px solid var(--line)}
+.sheet-row:last-child{border-bottom:0}
+.sheet-row .nmx{flex:1 1 0;min-width:0;font-size:13.5px;font-weight:700;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sheet-row .nmx small{display:block;font-size:10.5px;font-weight:600;color:var(--muted);letter-spacing:.04em;font-family:"Barlow Condensed",sans-serif}
+.sheet-row.off{opacity:.6}
+.photo-row{display:flex;gap:12px;align-items:flex-start;margin:2px 0 10px}
+.photo-prev{flex:0 0 86px;width:86px;height:86px;border-radius:12px;overflow:hidden;border:1px solid var(--line);background:var(--tint)}
+.photo-prev img{width:100%;height:100%;object-fit:cover;display:block}
+.photo-btns{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:7px}
+.photo-btns label.btn{display:block;text-align:center}
+.csv-drop{border:1px dashed var(--line);border-radius:12px;background:var(--surface2);padding:12px;text-align:center;font-size:12.5px;color:var(--body);cursor:pointer}
+.csv-wrap{max-height:330px;overflow:auto;margin-top:9px;border:1px solid var(--line);border-radius:10px}
+.csv-tbl{width:100%;border-collapse:collapse;font-size:11.5px;white-space:nowrap}
+.csv-tbl th{position:sticky;top:0;background:var(--surface2);text-align:left;font-size:10.5px;color:var(--muted);padding:6px 7px;border-bottom:1px solid var(--line);z-index:1}
+.csv-tbl td{padding:6px 7px;border-bottom:1px solid var(--line);color:var(--body)}
+.csv-tbl tr.bad td{background:#FBE6E3}
+.csv-tbl tr.warn td{background:#F9F0D2}
+.csv-sum{display:flex;gap:7px;flex-wrap:wrap;margin-top:8px;font-size:11.5px}
+.csv-sum span{border:1px solid var(--line);border-radius:999px;padding:3px 9px;background:var(--surface);font-weight:700;color:var(--ink)}
 </style>
 </head>
 <body>
@@ -392,6 +439,10 @@ html[data-wide] .pin-warn{margin-left:216px}
     <svg viewBox="0 0 24 24"><path d="M3 15.5l4.2-5.2 3.2 3 3.4-6.3 3 5.1 4.2-2.4"/><path d="M3 20h18"/></svg>
     <span>체력·성장</span>
   </button>
+  <button type="button" data-go="data">
+    <svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h6"/></svg>
+    <span>CSV</span>
+  </button>
 </nav>
 
 <main>
@@ -402,6 +453,7 @@ html[data-wide] .pin-warn{margin-left:216px}
   <section class="scr" id="scr-notice"></section>
   <section class="scr" id="scr-schedule"></section>
   <section class="scr" id="scr-health"></section>
+  <section class="scr" id="scr-data"></section>
 </main>
 
 <div class="toast" id="toast"></div>
@@ -584,15 +636,18 @@ const SYNC_CFG = {
   schema: "v1",
   queueKey: "kxt.offline_queue",
   metaKey: "kxt.v1.meta",
-  localOnlyPrefixes: ["kxt.sync.", "kxt.offline_queue", "kxt.v1.meta"]
+  localOnlyPrefixes: ["kxt.sync.", "kxt.offline_queue", "kxt.v1.meta", "kxt.photo."]
 };
+let REG_CACHE = null;   /* kxt.students.reg 파싱 캐시 (반복 profileOf 호출 대비) */
+let PHOTO_CACHE = {};   /* 얼굴 사진 캐시 (고유번호 → data URL) */
+let stPhotoDraft = { no:"", data:"", changed:false };  /* 수련생 폼에서 편집 중인 사진 */
 const LS = {
   get(k, d){ try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch(e){ return d; } },
-  set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} if(typeof SYNC !== "undefined" && !SYNC.applying && !SYNC.isLocalOnly(k)) SYNC.enqueue(); },
-  del(k){ try { localStorage.removeItem(k); } catch(e){} if(typeof SYNC !== "undefined" && !SYNC.applying && !SYNC.isLocalOnly(k)) SYNC.enqueue(); },
+  set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} if(k === "kxt.students.reg") REG_CACHE = null; if(typeof SYNC !== "undefined" && !SYNC.applying && !SYNC.isLocalOnly(k)) SYNC.enqueue(); },
+  del(k){ try { localStorage.removeItem(k); } catch(e){} if(k === "kxt.students.reg") REG_CACHE = null; if(typeof SYNC !== "undefined" && !SYNC.applying && !SYNC.isLocalOnly(k)) SYNC.enqueue(); },
   keys(prefix){ const out=[]; try{ for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(k && k.indexOf(prefix)===0) out.push(k);} }catch(e){} return out; },
   rawGet(k, d){ try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch(e){ return d; } },
-  rawSet(k, v){ try { if(v === null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch(e){} }
+  rawSet(k, v){ try { if(v === null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch(e){} if(k === "kxt.students.reg") REG_CACHE = null; }
 };
 const SYNC = {
   applying: false,
@@ -655,7 +710,8 @@ const SYNC = {
     CLASSES.forEach(function(c){
       classSessionDates(c.id).forEach(function(date){
         attList(c.id, date).forEach(function(no){
-          push("attendance", { id:"att:"+c.id+":"+date+":"+no, class_id:c.id, student_no:no, date:date, present:true });
+          push("attendance", { id:"att:"+c.id+":"+date+":"+no, class_id:c.id, student_no:no, date:date, present:true,
+            time: attTime(c.id, date, no) || "", status: attStatus(c.id, date, no) });
         });
       });
     });
@@ -692,7 +748,7 @@ const SYNC = {
       history:Array.isArray(rec.history) ? rec.history.slice(-10) : []
     };
     if(collection === "payments") return { id:rec.id, student_no:str(rec.student_no), class_id:str(rec.class_id), due_date:rec.due_date == null ? null : String(rec.due_date), status_override:rec.status_override == null ? null : String(rec.status_override), note:str(rec.note) };
-    if(collection === "attendance") return { id:rec.id, class_id:str(rec.class_id), student_no:str(rec.student_no), date:str(rec.date), present:rec.present !== false };
+    if(collection === "attendance") return { id:rec.id, class_id:str(rec.class_id), student_no:str(rec.student_no), date:str(rec.date), present:rec.present !== false, time:str(rec.time), status:str(rec.status) };
     if(collection === "promotions") return { id:rec.id, student_no:str(rec.student_no), date:str(rec.date), belt:str(rec.belt) };
     if(collection === "memos") return { id:rec.id, student_no:str(rec.student_no), date:str(rec.date), text:str(rec.text) };
     if(collection === "health") return { id:rec.id, student_no:str(rec.student_no), date:str(rec.date), h:str(rec.h), w:str(rec.w), jump:str(rec.jump), kick:str(rec.kick), flex:str(rec.flex) };
@@ -979,20 +1035,44 @@ const SYNC = {
       /* attendance */
       if(byCol.attendance){
         const groups = {};
+        const times = {};
+        const lates = {};
         byCol.attendance.forEach(function(rec){
           const cls = rec.class_id, date = rec.date, no = rec.student_no;
           if(!CLS_BY_ID[cls] || !BY_NO[no]) return;
           const gk = cls + "|" + date;
           const g = groups[gk] || (groups[gk] = { cls: cls, date: date, list: attList(cls, date) });
           const i = g.list.indexOf(no);
-          if(rec.deleted || rec.present === false){ if(i >= 0) g.list.splice(i, 1); }
-          else if(i < 0) g.list.push(no);
+          if(rec.deleted || rec.present === false){
+            if(i >= 0) g.list.splice(i, 1);
+            (times[gk] = times[gk] || {})[no] = "";
+            (lates[gk] = lates[gk] || {})[no] = false;
+          } else {
+            if(i < 0) g.list.push(no);
+            if(rec.time) (times[gk] = times[gk] || {})[no] = String(rec.time);
+            if(rec.status) (lates[gk] = lates[gk] || {})[no] = (rec.status === "late");
+          }
         });
         Object.keys(groups).forEach(function(gk){
           const g = groups[gk];
           const before = attList(g.cls, g.date);
           const same = before.length === g.list.length && before.every(function(x, i){ return x === g.list[i]; });
           if(!same) setAtt(g.cls, g.date, g.list);
+        });
+        Object.keys(times).forEach(function(gk){
+          const p = gk.split("|"); const cls = p[0], date = p[1];
+          const m = attTimeMap(cls, date);
+          Object.keys(times[gk]).forEach(function(no){ const v = times[gk][no]; if(v) m[no] = v; else delete m[no]; });
+          if(Object.keys(m).length) LS.set("kxt.attT."+cls+"."+date, m); else LS.del("kxt.attT."+cls+"."+date);
+        });
+        Object.keys(lates).forEach(function(gk){
+          const p = gk.split("|"); const cls = p[0], date = p[1];
+          const a = attFlagList("kxt.attL.", cls, date).slice();
+          Object.keys(lates[gk]).forEach(function(no){
+            const i = a.indexOf(no);
+            if(lates[gk][no]){ if(i < 0) a.push(no); } else if(i >= 0) a.splice(i, 1);
+          });
+          if(a.length) LS.set("kxt.attL."+cls+"."+date, a.sort()); else LS.del("kxt.attL."+cls+"."+date);
         });
       }
       /* promotions */
@@ -1109,8 +1189,10 @@ function pdToISO(t){
 const PROFILE_KEY = "kxt.students.reg";
 const PROFILE_HISTORY_MAX = 30;
 function regAll(){
+  if(REG_CACHE && typeof REG_CACHE === "object") return REG_CACHE;
   const r = LS.rawGet(PROFILE_KEY, null);
-  return (r && typeof r === "object" && !Array.isArray(r)) ? r : {};
+  REG_CACHE = (r && typeof r === "object" && !Array.isArray(r)) ? r : {};
+  return REG_CACHE;
 }
 function isActive(s){ return !s || s.active !== false; }
 function studentFromProfile(p){
@@ -1265,11 +1347,68 @@ function setAtt(cls, dateISOv, arr){
 }
 function attHas(cls, dateISOv, no){ return attList(cls,dateISOv).indexOf(no) >= 0; }
 function toggleAtt(cls, dateISOv, no){
-  const cur = attList(cls,dateISOv);
-  const i = cur.indexOf(no);
-  if(i>=0) cur.splice(i,1); else cur.push(no);
-  setAtt(cls,dateISOv,cur);
-  return i<0;
+  const on = !attHas(cls, dateISOv, no);
+  markAtt(cls, dateISOv, no, on ? "present" : "none");
+  return on;
+}
+/* ── 출석 시각(time) · 지각 · 결석 (2026-12-16) ─────────────
+   출석 명단은 기존 배열 그대로 두고(하위 호환),
+   시각은 kxt.attT.<반>.<날짜>, 지각 kxt.attL…, 결석 kxt.attA… 에 따로 둔다. */
+const ATT_LABEL = { present:"출석", late:"지각", absent:"결석", none:"미체크" };
+function nowHM(){ const d = new Date(); return String(d.getHours()).padStart(2,"0") + ":" + String(d.getMinutes()).padStart(2,"0"); }
+function attTimeMap(cls, date){
+  const m = LS.rawGet("kxt.attT."+cls+"."+date, null);
+  return (m && typeof m === "object" && !Array.isArray(m)) ? m : {};
+}
+function attTime(cls, date, no){ const m = attTimeMap(cls, date); return m[no] || ""; }
+function setAttTime(cls, date, no, t){
+  const m = attTimeMap(cls, date);
+  if(t) m[no] = t; else delete m[no];
+  if(Object.keys(m).length) LS.set("kxt.attT."+cls+"."+date, m); else LS.del("kxt.attT."+cls+"."+date);
+}
+function attFlagList(key, cls, date){ const a = LS.get(key+cls+"."+date, []); return Array.isArray(a) ? a.slice() : []; }
+function setAttFlag(key, cls, date, no, on){
+  const a = attFlagList(key, cls, date); const i = a.indexOf(no);
+  if(on && i < 0) a.push(no); else if(!on && i >= 0) a.splice(i, 1);
+  if(a.length) LS.set(key+cls+"."+date, a.sort()); else LS.del(key+cls+"."+date);
+}
+function attLate(cls, date, no){ return attFlagList("kxt.attL.", cls, date).indexOf(no) >= 0; }
+function attAbsent(cls, date, no){ return attFlagList("kxt.attA.", cls, date).indexOf(no) >= 0; }
+function attStatus(cls, date, no){
+  if(attHas(cls, date, no)) return attLate(cls, date, no) ? "late" : "present";
+  return attAbsent(cls, date, no) ? "absent" : "none";
+}
+function markAtt(cls, date, no, status){
+  const list = attList(cls, date); const i = list.indexOf(no);
+  if(status === "present" || status === "late"){
+    if(i < 0) list.push(no);
+    setAtt(cls, date, list);
+    setAttFlag("kxt.attA.", cls, date, no, false);
+    setAttFlag("kxt.attL.", cls, date, no, status === "late");
+    if(!attTime(cls, date, no)) setAttTime(cls, date, no, nowHM());
+  } else if(status === "absent"){
+    if(i >= 0){ list.splice(i, 1); setAtt(cls, date, list); }
+    setAttTime(cls, date, no, "");
+    setAttFlag("kxt.attL.", cls, date, no, false);
+    setAttFlag("kxt.attA.", cls, date, no, true);
+  } else {
+    if(i >= 0){ list.splice(i, 1); setAtt(cls, date, list); }
+    setAttTime(cls, date, no, "");
+    setAttFlag("kxt.attL.", cls, date, no, false);
+    setAttFlag("kxt.attA.", cls, date, no, false);
+  }
+  return status;
+}
+function nextAttStatus(st){ return st === "present" ? "late" : st === "late" ? "absent" : st === "absent" ? "none" : "present"; }
+function attCounts(cls, date, roster){
+  const c = { present:0, late:0, absent:0, none:0 };
+  roster.forEach(function(s){ c[attStatus(cls, date, s.no)]++; });
+  return c;
+}
+function attTimeLabel(cls, date, no){
+  const st = attStatus(cls, date, no);
+  if(st === "present" || st === "late"){ const t = attTime(cls, date, no); return t || "출석"; }
+  return st === "absent" ? "결석" : "—";
 }
 function attendanceDaysOf(no){
   /* 12월 기록 + 사용자가 추가한 날짜 */
@@ -1364,7 +1503,7 @@ const UI = {
   attMode: "batch",
   attCls: "junior",
   kioskCls: "all",
-  attDate: (function(){ const t=todayISO(); return (t.slice(0,7)==="2026-12") ? t : "2026-12-14"; })(),
+  attDate: todayISO(),
   feeFilter: "all",
   feeQuery: "",
   kioskMsg: null,
@@ -1500,21 +1639,48 @@ function renderDash(){
 }
 
 /* ═══ ② 출결 관리 ══════════════════════════════ */
+function attDateBar(date, extra){
+  const dObj = parseISO(date);
+  const dLabel = (dObj.getMonth()+1)+"월 "+dObj.getDate()+"일 ("+DOW[dObj.getDay()]+")";
+  return '<div class="datebar">'+
+    '<button type="button" data-attday="-1" aria-label="이전 날">‹</button>'+
+    '<div class="dval"><b>'+dLabel+'</b><span>'+esc(date)+(extra||"")+'</span></div>'+
+    '<button type="button" data-attday="1" aria-label="다음 날">›</button>'+
+  '</div>';
+}
 function renderAttend(){
   const cls = UI.attCls, date = UI.attDate;
+  const seg = '<div class="seg" id="attSeg">'+
+    '<button type="button" data-attmode="batch" aria-pressed="'+(UI.attMode==="batch")+'">반별 체크</button>'+
+    '<button type="button" data-attmode="kiosk" aria-pressed="'+(UI.attMode==="kiosk")+'">얼굴 출석</button>'+
+    '<button type="button" data-attmode="sheet" aria-pressed="'+(UI.attMode==="sheet")+'">전체 출석표</button>'+
+  '</div>';
+  const head = '<div class="sec-head"><div><span class="eyebrow">Attendance</span><h2>출결 관리</h2></div><span class="tiny muted">'+esc(DOJANG.sheet)+'</span></div>';
+
+  if(UI.attMode === "kiosk"){
+    return head+seg+attDateBar(date, " · 터치로 출석")+attKioskHtml(date);
+  }
+  if(UI.attMode === "sheet"){
+    return head+seg+attDateBar(date)+
+      '<div class="row3" style="margin-bottom:12px">'+
+        '<button type="button" class="btn sm" data-attquick="today">오늘</button>'+
+        '<button type="button" class="btn sm" data-attquick="yesterday">어제</button>'+
+        '<input type="date" id="attDatePick" value="'+esc(date)+'" aria-label="날짜 선택">'+
+      '</div>'+
+      attSheetHtml(date);
+  }
+
+  /* ── 반별 일괄 체크 ── */
   const list = attList(cls, date);
   const roster = ofClass(cls);
   const rosterN = roster.filter(isActive).length;
   const on = list.length;
-
   const clsChips = CLASSES.map(function(c){
     return '<button class="chip" data-attcls="'+c.id+'" aria-pressed="'+(c.id===cls)+'">'+esc(c.ko)+'<span class="cnt">'+ofClass(c.id).length+'</span></button>';
   }).join("");
-
   const dObj = parseISO(date);
   const dLabel = (dObj.getMonth()+1)+"월 "+dObj.getDate()+"일";
   const dSub = DOW[dObj.getDay()]+"요일 · "+date+(on ? "" : " · 기록 없음");
-
   const batch = ''+
     '<div class="card tight">'+
       '<div class="batch-head"><span class="cnt">'+on+' / '+rosterN+' 출석</span>'+
@@ -1523,50 +1689,107 @@ function renderAttend(){
         '<button class="btn sm ghost" data-attall="0">초기화</button></span></div>'+
       '<div class="att-list">'+roster.map(function(s){
         const isOn = list.indexOf(s.no) >= 0;
-        const on = isActive(s);
-        return '<div class="att-row'+(on?"":" off")+'"><span class="sno">'+s.no+'</span><span class="att-name"'+(on?"":' style="text-decoration:line-through;color:var(--muted)"')+'>'+esc(s.name)+'</span>'+(on?"":'<span class="badge-off">퇴원</span>')+beltChip(beltOf(s))+
-          '<span class="att-toggle">'+(on?'<button class="tbtn'+(isOn?" on":"")+'" data-atttoggle="'+s.no+'">'+(isOn?"출석":"미체크")+'</button>':'<button class="tbtn" disabled>퇴원</button>')+'</span></div>';
+        const active = isActive(s);
+        const t = isOn ? attTime(cls, date, s.no) : "";
+        return '<div class="att-row'+(active?"":" off")+'"><span class="sno">'+s.no+'</span>'+
+          '<span class="att-name"'+(active?"":' style="text-decoration:line-through;color:var(--muted)"')+'>'+esc(s.name)+'</span>'+
+          (active?"":'<span class="badge-off">퇴원</span>')+beltChip(beltOf(s))+
+          '<span class="att-time'+(t?"":" dim")+'">'+(isOn ? esc(t || "출석") : "")+'</span>'+
+          '<span class="att-toggle">'+(active?'<button class="tbtn'+(isOn?" on":"")+'" data-atttoggle="'+s.no+'">'+(isOn?"출석":"미체크")+'</button>':'<button class="tbtn" disabled>퇴원</button>')+'</span></div>';
       }).join("")+'</div>'+
-    '</div>';
+    '</div>'+
+    '<button class="btn" style="width:100%;margin-bottom:12px" data-csv="attdate">이 날짜 출석표 CSV 내려받기</button>';
 
+  return head+seg+'<div class="chips">'+clsChips+'</div>'+
+    '<div class="datebar"><button type="button" data-attday="-1">‹</button><div class="dval"><b>'+dLabel+'</b><span>'+esc(dSub)+'</span></div><button type="button" data-attday="1">›</button></div>'+
+    '<div class="att-cols">'+batch+'</div>';
+}
+
+/* ── 키오스크: 얼굴 사진 카드 그리드 ───────────── */
+function attKioskHtml(date){
   const kioskCls = UI.kioskCls || "all";
-  const kioskRoster = (kioskCls === "all" ? STUDENTS : ofClass(kioskCls)).filter(isActive);
-  const kioskList = kioskRoster.filter(function(s){ return attHas(s.cls, date, s.no); });
+  const roster = (kioskCls === "all" ? STUDENTS : ofClass(kioskCls)).filter(isActive);
   const kioskTabs = [{id:"all", tab:"전체"}].concat(CLASSES.map(function(c){ return {id:c.id, tab:c.tab || c.name}; }));
-  const kiosk = ''+
-    '<div class="card tight kiosk">'+
-      '<div class="chips kiosk-tabs" id="kioskTabs" role="tablist" aria-label="반 선택">'+kioskTabs.map(function(t){
+  const attended = roster.filter(function(s){ return attStatus(s.cls, date, s.no) !== "none"; });
+  const faces = roster.map(function(s){
+    const st = attStatus(s.cls, date, s.no);
+    const t = attTime(s.cls, date, s.no);
+    let inner;
+    let ph = "";
+    try { ph = (s.consent_photo && photoOf(s)) ? photoOf(s) : ""; } catch(e){ ph = ""; }
+    inner = ph ? '<img src="'+ph+'" alt="" loading="lazy">' : avatarHtml(s);
+    return '<button type="button" class="facecard'+(st==="present"?" on":(st==="late"?" on late":""))+'" data-face="'+s.no+'" data-hay="'+esc((s.name+" "+s.no).toLowerCase())+'">'+
+      '<span class="ph">'+inner+'</span>'+
+      '<span class="belt-dot" style="background:'+beltHex(beltOf(s))+'"></span>'+
+      ((st==="present"||st==="late") ? '<span class="tm'+(st==="late"?" late":"")+'">'+esc(t || ATT_LABEL[st])+'</span>' : '')+
+      '<span class="nm">'+esc(s.name)+'</span><span class="no">'+s.no+'</span></button>';
+  }).join("");
+  const digits = [1,2,3,4,5,6,7,8,9].map(function(n){ return '<button type="button" data-k="'+n+'">'+n+'</button>'; }).join("")+
+    '<button type="button" data-k="c" class="del">지움</button><button type="button" data-k="0">0</button>'+
+    '<button type="button" data-k="ok" class="act">출석</button>';
+  return '<div class="card tight kiosk">'+
+      '<div class="chips kiosk-tabs" role="tablist" aria-label="반 선택">'+kioskTabs.map(function(t){
         return '<button type="button" role="tab" class="chip" data-kioskcls="'+t.id+'" aria-pressed="'+(t.id===kioskCls)+'">'+esc(t.tab)+'<span class="cnt">'+(t.id==="all"?STUDENTS.filter(isActive).length:ofClass(t.id).filter(isActive).length)+'</span></button>';
       }).join("")+'</div>'+
-      '<div class="disp"><div class="dnum" id="kDisp">'+esc(kioskBuf||"—")+'</div><div class="dlbl">수련생 고유번호 3자리</div></div>'+
-      '<div class="pad">'+
-        [1,2,3,4,5,6,7,8,9].map(function(n){ return '<button type="button" data-k="'+n+'">'+n+'</button>'; }).join("")+
-        '<button type="button" data-k="c" class="del">지움</button>'+
-        '<button type="button" data-k="0">0</button>'+
-        '<button type="button" data-k="ok" class="act">출석</button>'+
-      '</div>'+
       '<div class="kiosk-msg'+(UI.kioskMsg?" on "+UI.kioskMsg.cls:"")+'" id="kMsg">'+(UI.kioskMsg?esc(UI.kioskMsg.text):"")+'</div>'+
-      '<div style="display:flex;align-items:center;justify-content:space-between;margin-top:14px">'+
-        '<span class="tiny muted">또는 이름을 눌러 출석</span>'+
-        '<button class="btn sm" data-namegrid="'+(UI.nameGrid?"0":"1")+'">'+(UI.nameGrid?"이름 숨기기":"이름으로 찾기")+'</button>'+
+      '<div style="display:flex;gap:8px;align-items:center;margin:10px 0 2px">'+
+        '<input id="faceSearch" type="search" placeholder="이름·번호로 찾기" style="flex:1 1 0">'+
+        '<span class="tiny muted" style="flex:0 0 auto">출석 '+attended.length+' / '+roster.length+'</span>'+
       '</div>'+
-      (UI.nameGrid ? '<div class="namegrid">'+kioskRoster.map(function(s){
-        return '<button type="button" data-kioskno="'+s.no+'">'+esc(s.name)+'<small>'+s.no+' · '+(beltOf(s)||"미기재")+'</small></button>';
-      }).join("")+'</div>' : '')+
-      '<div class="tiny muted" style="margin-top:12px;text-align:left">키오스크는 수련생이 직접 번호를 눌러 출석하는 화면입니다. 카메라·QR은 쓰지 않고 번호와 이름 터치만 사용합니다.</div>'+
+      '<div class="facegrid" id="faceGrid">'+(faces || '<div class="empty"><b>표시할 수련생이 없습니다</b>다른 반을 골라 보세요.</div>')+'</div>'+
+      '<div class="tiny muted" style="text-align:left;margin-top:8px">얼굴 사진을 한 번 누르면 바로 출석되고 시각이 함께 기록됩니다. 사진 활용에 동의하지 않은 수련생은 띠 색 이니셜 카드로 보입니다.</div>'+
+      '<details class="padbox"><summary>번호 키패드 · 이름 목록 (보조)</summary>'+
+        '<div class="disp" style="margin-top:10px"><div class="dnum" id="kDisp">'+(kioskBuf||"—")+'</div><div class="dlbl">수련생 고유번호 3자리</div></div>'+
+        '<div class="pad">'+digits+'</div>'+
+        '<div class="namegrid">'+roster.map(function(s){
+          return '<button type="button" data-kioskno="'+s.no+'">'+esc(s.name)+'<small>'+s.no+' · '+(beltOf(s)||"미기재")+'</small></button>';
+        }).join("")+'</div>'+
+      '</details>'+
     '</div>'+
-    '<div class="card tight"><div class="card-h"><h3>오늘 출석 명단</h3><span class="meta">'+kioskList.length+'명</span></div>'+
-      (kioskList.length ? '<div style="display:flex;flex-wrap:wrap;gap:6px">'+kioskList.map(function(s){
-        return '<span class="chip" style="padding:5px 10px;font-size:11.5px">'+esc(s.name)+'</span>';
-      }).join("")+'</div>' : '<div class="empty" style="padding:10px 0"><b>아직 출석한 수련생이 없습니다</b>번호를 누르면 바로 기록됩니다.</div>')+
+    '<div class="card tight"><div class="card-h"><h3>'+esc(krDate(date))+' 출석 명단</h3><span class="meta">'+attended.length+'명</span></div>'+
+      (attended.length ? '<div class="att-list">'+attended.map(function(s){
+        const st = attStatus(s.cls, date, s.no);
+        const t = attTime(s.cls, date, s.no);
+        return '<div class="att-row"><span class="sno">'+s.no+'</span><span class="att-name">'+esc(s.name)+'</span>'+
+          '<span class="stt '+st+'">'+ATT_LABEL[st]+'</span><span class="att-time'+(t?"":" dim")+'">'+esc(t || "출석")+'</span></div>';
+      }).join("")+'</div>'
+      : '<div class="empty" style="padding:10px 0"><b>아직 출석한 수련생이 없습니다</b>얼굴 사진을 누르면 바로 기록됩니다.</div>')+
     '</div>';
+}
 
-  return ''+
-  '<div class="sec-head"><div><span class="eyebrow">Attendance</span><h2>출결 관리</h2></div><span class="tiny muted">'+esc(DOJANG.sheet)+'</span></div>'+
-  '<div class="seg" id="attSeg"><button type="button" data-attmode="batch" aria-pressed="'+(UI.attMode==="batch")+'">반별 일괄 체크</button><button type="button" data-attmode="kiosk" aria-pressed="'+(UI.attMode==="kiosk")+'">키오스크 자율 출석</button></div>'+
-  (UI.attMode==="batch" ? '<div class="chips">'+clsChips+'</div>' : '')+
-  '<div class="datebar"><button type="button" data-attday="-1">‹</button><div class="dval"><b>'+dLabel+'</b><span>'+esc(dSub)+'</span></div><button type="button" data-attday="1">›</button></div>'+
-  '<div class="att-cols">'+(UI.attMode==="batch" ? batch : kiosk)+'</div>';
+/* ── 날짜별 전체 출석표 ───────────────────────── */
+function attSheetHtml(date){
+  let all = { present:0, late:0, absent:0, none:0 };
+  const cards = CLASSES.map(function(c){
+    const roster = ofClass(c.id);
+    if(!roster.length) return "";
+    const c2 = attCounts(c.id, date, roster);
+    all.present += c2.present; all.late += c2.late; all.absent += c2.absent; all.none += c2.none;
+    const rows = roster.map(function(s){
+      const active = isActive(s);
+      const st = active ? attStatus(c.id, date, s.no) : "none";
+      const t = attTime(c.id, date, s.no);
+      return '<div class="sheet-row'+(active?"":" off")+'">'+
+        '<span class="sno">'+s.no+'</span>'+
+        '<span class="nmx">'+esc(s.name)+(active?"":' <span class="badge-off">퇴원</span>')+'<small>'+esc(beltOf(s)||"미기재")+'</small></span>'+
+        (active ? '<button type="button" class="stt '+st+'" data-attcycle="'+c.id+'|'+s.no+'" title="눌러서 출석·지각·결석·미체크">'+ATT_LABEL[st]+'</button>' : '<span class="stt none">퇴원</span>')+
+        '<span class="att-time'+(t?"":" dim")+'">'+esc(active ? (t || (st==="absent"?"결석":"—")) : "—")+'</span>'+
+      '</div>';
+    }).join("");
+    return '<div class="card tight">'+
+      '<div class="card-h"><h3>'+esc(c.name)+' <span class="muted sm">'+esc(c.ko)+'</span></h3>'+
+        '<span class="meta">'+c2.present+c2.late+' / '+roster.length+'</span></div>'+
+      '<div>'+rows+'</div></div>';
+  }).join("");
+  return '<div class="kpis" style="grid-template-columns:repeat(4,1fr)">'+
+      '<div class="kpi ok"><div class="k-lbl">출석</div><div class="k-val">'+all.present+'<small>명</small></div></div>'+
+      '<div class="kpi"><div class="k-lbl">지각</div><div class="k-val">'+all.late+'<small>명</small></div></div>'+
+      '<div class="kpi warn"><div class="k-lbl">결석</div><div class="k-val">'+all.absent+'<small>명</small></div></div>'+
+      '<div class="kpi"><div class="k-lbl">미체크</div><div class="k-val">'+all.none+'<small>명</small></div></div>'+
+    '</div>'+
+    '<div class="row2" style="margin-bottom:12px"><button class="btn sm" data-csv="attdate">이 날짜 CSV</button><button class="btn sm ghost" data-go="data">CSV 가져오기·내보내기</button></div>'+
+    '<div class="tiny muted" style="margin:-4px 2px 10px">상태 배지를 누르면 출석 → 지각 → 결석 → 미체크 순서로 바뀝니다. 보호자 연락처는 표에 넣지 않습니다.</div>'+
+    cards;
 }
 let kioskBuf = "";
 /* ═══ ③ 수련비 ═════════════════════════════════ */
@@ -2173,6 +2396,16 @@ function openStudentForm(no){
   '<div class="field"><label>현재 띠 (필수)</label><select id="stBelt">' + beltOptionsHtml(p.belt) + '</select></div></div>' +
   '<div class="row2"><div class="field"><label>생년월일 (선택)</label><input type="date" id="stBirth" value="' + esc(p.birth || "") + '"></div>' +
   '<div class="field"><label>나이 (자동)</label><input id="stAge" value="' + esc(ageOf(p.birth)) + '" readonly placeholder="생년월일 입력 시 자동"></div></div>' +
+  '<div class="form-sec-title">얼굴 사진 (키오스크 출석)</div>' +
+  '<div class="photo-row">' +
+    '<div class="photo-prev" id="stPhotoPrev">' + photoPrevInner(p.no, p.name) + '</div>' +
+    '<div class="photo-btns">' +
+      '<label class="btn sm" for="stPhotoFile">📷 사진 선택 · 촬영</label>' +
+      '<input type="file" id="stPhotoFile" accept="image/*" capture="user" style="display:none">' +
+      '<button type="button" class="btn sm ghost" data-photodel="1">사진 삭제</button>' +
+      '<div class="tiny muted" id="stPhotoNote">160×160 JPEG로 자동 축소·압축 (25KB 이하) · 사진 동의가 꺼져 있으면 키오스크에는 이니셜 카드로 보입니다</div>' +
+    '</div>' +
+  '</div>' +
   '<div class="form-sec-title">수강료</div>' +
   '<div class="row2"><div class="field"><label>수강료 시작일 (필수)</label><input type="date" id="stFeeStart" value="' + esc(p.fee_start || "") + '"></div>' +
   '<div class="field"><label>수강료 만료일 (필수)</label><input type="date" id="stFeeEnd" value="' + esc(p.fee_end || "") + '"></div></div>' +
@@ -2198,12 +2431,27 @@ function openStudentForm(no){
     const amtEl = document.getElementById("stFeeAmount");
     if(amtEl && !amtEl.value) amtEl.value = clsFee(clsEl.value) || "";
   });
+  /* 얼굴 사진: 선택/촬영 → 160×160 JPEG로 줄여 초안에 보관, 저장 시 반영 */
+  stPhotoDraft = { no: p.no, data: photoOf(p.no), changed: false };
+  const pf = document.getElementById("stPhotoFile");
+  if(pf) pf.addEventListener("change", function(){
+    const f = pf.files && pf.files[0];
+    if(!f) return;
+    const note = document.getElementById("stPhotoNote");
+    if(note) note.textContent = "사진 처리 중…";
+    photoFromFile(f, function(dataUrl, kb){
+      stPhotoDraft.data = dataUrl; stPhotoDraft.changed = true;
+      const pv = document.getElementById("stPhotoPrev");
+      if(pv) pv.innerHTML = '<img src="'+dataUrl+'" alt="">';
+      if(note) note.textContent = "압축 완료 · " + kb.toFixed(1) + "KB · 아래 저장을 눌러 반영";
+    });
+  });
 }
 function studentFormVal(id){ const el = document.getElementById(id); return el ? el.value : ""; }
 function migrateStudentNo(oldNo, newNo, reg){
   const oldRec = reg[oldNo] || null;
   const wasSeed = !oldRec || !oldRec.custom;
-  ["kxt.belt.", "kxt.fee.", "kxt.promo.", "kxt.note.", "kxt.health."].forEach(function(pre){
+  ["kxt.belt.", "kxt.fee.", "kxt.promo.", "kxt.note.", "kxt.health.", "kxt.photo."].forEach(function(pre){
     const v = LS.get(pre + oldNo, null);
     if(v !== null){ LS.set(pre + newNo, v); LS.del(pre + oldNo); }
   });
@@ -2318,6 +2566,11 @@ function saveStudentForm(dupConfirmed){
   }
   LS.set(PROFILE_KEY, reg);
   LS.set("kxt.belt." + no, belt);
+  if(stPhotoDraft && stPhotoDraft.changed){
+    setPhoto(no, stPhotoDraft.data || "");
+    stPhotoDraft.changed = false;
+  }
+  if(editing && no !== editing && PHOTO_CACHE){ delete PHOTO_CACHE[editing]; delete PHOTO_CACHE[no]; }
   const existingOv = LS.rawGet("kxt.fee." + no, null);
   if(mode === "new" || existingOv){
     LS.set("kxt.fee." + no, Object.assign({ pd: fee_end || null, status: null, note: "" }, existingOv || {}, { pd: fee_end || null }));
@@ -2332,7 +2585,7 @@ function saveStudentForm(dupConfirmed){
 
 /* ═══ 렌더 ═════════════════════════════════════ */
 function renderScreen(){
-  const map = { dash:renderDash, attend:renderAttend, fee:renderFee, promo:renderPromo, notice:renderNotice, schedule:renderSchedule, health:renderHealth };
+  const map = { dash:renderDash, attend:renderAttend, fee:renderFee, promo:renderPromo, notice:renderNotice, schedule:renderSchedule, health:renderHealth, data:renderCsv };
   const el = document.getElementById("scr-"+UI.screen);
   if(!el) return;
   el.innerHTML = (map[UI.screen] || function(){ return ""; })();
@@ -2375,7 +2628,8 @@ document.addEventListener("click", function(e){
 
   if((n = hit("[data-attmode]"))){
     UI.attMode = n.getAttribute("data-attmode");
-    if(UI.attMode === "kiosk"){ const td = todayISO(); if(td.slice(0,7)==="2026-12") UI.attDate = td; }
+    if(UI.attMode === "kiosk"){ UI.attDate = todayISO(); }
+    UI.kioskMsg = null;
     renderScreen(); return;
   }
   if((n = hit("[data-attcls]"))){ UI.attCls = n.getAttribute("data-attcls"); kioskBuf=""; UI.kioskMsg=null; renderScreen(); return; }
@@ -2394,8 +2648,10 @@ document.addEventListener("click", function(e){
   }
   if((n = hit("[data-attall]"))){
     const on = n.getAttribute("data-attall") === "1";
-    setAtt(UI.attCls, UI.attDate, on ? ofClass(UI.attCls).filter(isActive).map(function(s){ return s.no; }) : []);
-    renderScreen(); toast(on ? "전원 출석으로 표시했습니다" : "출석 기록을 비웠습니다"); return;
+    ofClass(UI.attCls).filter(isActive).forEach(function(s){
+      markAtt(UI.attCls, UI.attDate, s.no, on ? "present" : "none");
+    });
+    renderScreen(); toast(on ? "전원 출석으로 표시했습니다 (지금 시각 기록)" : "출석 기록을 비웠습니다"); return;
   }
   if((n = hit("[data-namegrid]"))){ UI.nameGrid = !UI.nameGrid; renderScreen(); return; }
   if((n = hit("[data-kioskno]"))){ kioskCheck(n.getAttribute("data-kioskno")); return; }
@@ -2517,29 +2773,671 @@ document.addEventListener("input", function(e){
 });
 
 function kioskCheck(no){
-  const s = BY_NO[String(no).padStart(3,"0")];
+  const s = BY_NO[String(no||"").padStart(3,"0")];
   const box = document.getElementById("kMsg");
   function msg(cls, text){
     UI.kioskMsg = { cls:cls, text:text };
     if(box){ box.className = "kiosk-msg on " + cls; box.textContent = text; }
   }
-  if(!s){ msg("err", "번호 " + (no||"") + " 에 해당하는 수련생이 없습니다"); kioskBuf=""; const d=document.getElementById("kDisp"); if(d) d.textContent="—"; return; }
-  if(!isActive(s)){ msg("err", s.name + " 님은 퇴원 처리되어 키오스크 출석이 비활성화되어 있습니다"); kioskBuf=""; const dx=document.getElementById("kDisp"); if(dx) dx.textContent="—"; return; }
-  if(UI.kioskCls && UI.kioskCls !== "all" && s.cls !== UI.kioskCls){
-    msg("err", s.name + " 님은 " + clsName(UI.kioskCls) + " 수련생이 아닙니다"); kioskBuf=""; const d0=document.getElementById("kDisp"); if(d0) d0.textContent="—"; return;
+  function reset(){
+    kioskBuf = "";
+    const d = document.getElementById("kDisp"); if(d) d.textContent = "—";
   }
   const date = UI.attDate;
-  if(attHas(s.cls, date, s.no)){
-    msg("err", s.name + " 님은 이미 " + date.slice(5) + " 출석으로 기록되어 있습니다");
-  } else {
-    toggleAtt(s.cls, date, s.no);
-    msg("ok", "출석 완료 · " + s.name + " (" + clsName(s.cls) + ") " + new Date().toTimeString().slice(0,5));
-    toast(s.name + " 출석 체크");
+  if(!s){ msg("err", "번호 " + (no||"") + " 에 해당하는 수련생이 없습니다"); reset(); return; }
+  if(!isActive(s)){ msg("err", s.name + " 님은 퇴원 처리되어 키오스크 출석이 비활성화되어 있습니다"); reset(); return; }
+  if(UI.kioskCls && UI.kioskCls !== "all" && s.cls !== UI.kioskCls){
+    msg("err", s.name + " 님은 " + clsName(UI.kioskCls) + " 수련생이 아닙니다"); reset(); return;
   }
-  kioskBuf = "";
-  const d2 = document.getElementById("kDisp"); if(d2) d2.textContent = "—";
+  const st = attStatus(s.cls, date, s.no);
+  if(st === "present" || st === "late"){
+    msg("err", s.name + " 님은 이미 " + (attTime(s.cls, date, s.no) || "") + " 출석으로 기록되어 있습니다");
+    reset(); return;
+  }
+  markAtt(s.cls, date, s.no, "present");
+  const t = attTime(s.cls, date, s.no) || nowHM();
+  msg("ok", "출석 완료 · " + s.name + " (" + clsName(s.cls) + ") " + t);
+  reset();
+  toast(s.name + " 출석 " + t);
+  const y = window.scrollY;
   renderScreen();
+  try { window.scrollTo(0, y); } catch(e){}
 }
+
+
+/* ═══════════════════════════════════════════════════════════
+   얼굴 사진 · 출석 시각 · CSV (2026-12-16 신규)
+   ═══════════════════════════════════════════════════════════ */
+
+/* ── 얼굴 사진 ─────────────────────────────── */
+function photoOf(s){
+  const no = (s && s.no) ? String(s.no) : String(s || "");
+  if(!no) return "";
+  if(Object.prototype.hasOwnProperty.call(PHOTO_CACHE, no)) return PHOTO_CACHE[no];
+  const v = LS.get("kxt.photo." + no, "");
+  PHOTO_CACHE[no] = typeof v === "string" ? v : "";
+  return PHOTO_CACHE[no];
+}
+function setPhoto(no, data){
+  if(!no) return;
+  if(data) LS.set("kxt.photo." + String(no), data); else LS.del("kxt.photo." + String(no));
+  PHOTO_CACHE[String(no)] = data || "";
+}
+function canShowPhoto(s){ return !!(s && s.no && s.consent_photo && isActive(s) && photoOf(s)); }
+function initialsOf(name){
+  const s = String(name == null ? "" : name).trim();
+  if(!s) return "?";
+  const parts = s.split(/\s+/);
+  if(parts.length > 1) return (parts[0].charAt(0) + parts[1].charAt(0)).toUpperCase();
+  return s.slice(0, 2).toUpperCase();
+}
+function beltHexOf(s){
+  try { return beltHex(beltOf(s)) || "#B9A88C"; } catch(e){ return "#B9A88C"; }
+}
+function avatarHtml(s, extraClass){
+  const col = beltHexOf(s);
+  const light = ["#FFFFFF","#F2C230","#B9A88C"].indexOf(col) >= 0;
+  return '<span class="avatar' + (extraClass ? " " + extraClass : "") + '" style="background:' + col + ';color:' + (light ? "#3B2F24" : "#FFFFFF") + '">' + esc(initialsOf(s && s.name ? s.name : "")) + '</span>';
+}
+function photoPrevInner(no, name){
+  const d = no ? photoOf(no) : "";
+  if(d) return '<img src="' + d + '" alt="">';
+  return '<span class="avatar" style="background:#EFE6D5;color:#7A6A58;font-size:22px">' + esc(initialsOf(name)) + '</span>';
+}
+function photoFromFile(file, cb){
+  if(!file) return;
+  const fr = new FileReader();
+  fr.onload = function(){
+    const img = new Image();
+    img.onload = function(){
+      try {
+        const S = 160;
+        const cv = document.createElement("canvas"); cv.width = S; cv.height = S;
+        const g = cv.getContext("2d");
+        g.fillStyle = "#FFFDF8"; g.fillRect(0, 0, S, S);
+        const w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+        const side = Math.min(w, h);
+        g.drawImage(img, (w - side) / 2, (h - side) / 2, side, side, 0, 0, S, S);
+        let q = 0.72, out = cv.toDataURL("image/jpeg", q);
+        while(out.length > 34000 && q > 0.3){ q -= 0.08; out = cv.toDataURL("image/jpeg", q); }
+        const kb = Math.round((out.length * 3 / 4) / 1024 * 10) / 10;
+        cb(out, kb);
+      } catch(e){ toast("사진을 처리하지 못했습니다"); }
+    };
+    img.onerror = function(){ toast("이미지를 열지 못했습니다"); };
+    img.src = String(fr.result || "");
+  };
+  fr.onerror = function(){ toast("파일을 읽지 못했습니다"); };
+  fr.readAsDataURL(file);
+}
+
+/* ── CSV 공통 ─────────────────────────────── */
+let CSV_IMPORT = { roster: null, att: null };
+let CSV_DATE = "";
+let CSV_MONTH = "";
+
+function csvCell(v){
+  const s = v === null || v === undefined ? "" : String(v);
+  return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+}
+function toCsvText(rows){
+  return rows.map(function(r){ return r.map(csvCell).join(","); }).join("\r\n") + "\r\n";
+}
+function downloadText(name, text, mime){
+  const full = "\uFEFF" + text;
+  const type = (mime || "text/csv") + ";charset=utf-8";
+  let url = "";
+  try { url = URL.createObjectURL(new Blob([full], { type: type })); }
+  catch(e){ url = "data:" + type + "," + encodeURIComponent(full); }
+  const a = document.createElement("a");
+  a.href = url; a.download = name; a.style.display = "none";
+  document.body.appendChild(a);
+  try { a.click(); } catch(e){}
+  setTimeout(function(){
+    try { if(a.parentNode) a.parentNode.removeChild(a); } catch(e){}
+    try { if(url.indexOf("blob:") === 0) URL.revokeObjectURL(url); } catch(e){}
+  }, 2000);
+  toast(name + " 내려받기");
+}
+function parseCsvText(text){
+  const src = String(text == null ? "" : text).replace(/^\uFEFF/, "");
+  const rows = []; let row = [], cell = "", q = false;
+  for(let i = 0; i < src.length; i++){
+    const c = src.charAt(i);
+    if(q){
+      if(c === '"'){ if(src.charAt(i+1) === '"'){ cell += '"'; i++; } else q = false; }
+      else cell += c;
+    } else {
+      if(c === '"') q = true;
+      else if(c === ",") { row.push(cell); cell = ""; }
+      else if(c === "\n") { row.push(cell); rows.push(row); row = []; cell = ""; }
+      else if(c === "\r") { /* skip */ }
+      else cell += c;
+    }
+  }
+  row.push(cell); rows.push(row);
+  return rows.filter(function(r){ return r.some(function(x){ return String(x).trim() !== ""; }); });
+}
+function normHead(s){
+  return String(s == null ? "" : s).toLowerCase().replace(/[\s_\-\/\.\(\)\[\]]/g, "");
+}
+const CSV_ALIAS = {
+  no: ["고유번호","번호","no","studentno","num","id","출석번호"],
+  name: ["이름","성명","name","studentname","학생이름"],
+  name_en: ["영문명","영문이름","영문","nameen","englishname"],
+  cls: ["반","반id","class","classid","클래스","부","반명"],
+  belt: ["띠","현재띠","belt","급","품"],
+  joined: ["입회일","등록일","joined","joindate","입회"],
+  fee_start: ["수강료시작","수강료시작일","feestart","start","시작일"],
+  fee_end: ["수강료만료","수강료만료일","feeend","end","만료일","납부기한","pdate","pd"],
+  fee_amount: ["수강료금액","수강료","금액","feeamount","fee","amount","qr"],
+  active: ["상태","재원","active","status","퇴원"],
+  date: ["날짜","일자","date","day","출석일"],
+  att_status: ["출석상태","상태","상태값","출결상태","출석여부","attstatus","attendance","status","출결"],
+  time: ["시간","출석시간","time","clock","시각"]
+};
+function csvHeaderMap(head, only){
+  const rev = {};
+  Object.keys(CSV_ALIAS).forEach(function(f){
+    if(only && only.indexOf(f) < 0) return;
+    CSV_ALIAS[f].forEach(function(a){ rev[normHead(a)] = f; });
+  });
+  const map = {};
+  head.forEach(function(h, i){
+    const f = rev[normHead(h)];
+    if(f && map[f] === undefined) map[f] = i;
+  });
+  return map;
+}
+function pad2(n){ return String(n).padStart(2, "0"); }
+function parseDateLoose(v){
+  const s = String(v == null ? "" : v).trim();
+  if(!s) return "";
+  let m = /^(\d{4})[-.\/](\d{1,2})[-.\/](\d{1,2})$/.exec(s);
+  if(m) return m[1] + "-" + pad2(m[2]) + "-" + pad2(m[3]);
+  m = /^(\d{1,2})[-.\/](\d{1,2})[-.\/](\d{4})$/.exec(s);
+  if(m) return m[3] + "-" + pad2(m[2]) + "-" + pad2(m[1]);
+  if(/^\d{1,2}\.[A-Za-z]{3}$/.test(s)) return pdToISO(s.toUpperCase()) || "";
+  if(/^\d{4}-\d{2}-\d{2}T/.test(s)) return s.slice(0, 10);
+  return "";
+}
+function parseHM(v){
+  const m = /(\d{1,2})\s*:\s*(\d{1,2})/.exec(String(v == null ? "" : v));
+  if(!m) return "";
+  const h = Number(m[1]), mi = Number(m[2]);
+  if(h > 23 || mi > 59) return "";
+  return pad2(h) + ":" + pad2(mi);
+}
+function parseClassVal(v){
+  const s = String(v == null ? "" : v).trim();
+  if(!s) return "";
+  const low = s.toLowerCase();
+  for(let i = 0; i < CLASSES.length; i++){
+    const c = CLASSES[i];
+    if(low === c.id || low === String(c.ko).toLowerCase() || low === String(c.name).toLowerCase() || low === String(c.tab).toLowerCase() || low === String(c.code).toLowerCase()) return c.id;
+  }
+  if(low.indexOf("toddler") >= 0 || s.indexOf("토들러") >= 0 || s.indexOf("유아") >= 0) return "toddler";
+  if(low.indexOf("black") >= 0 || s.indexOf("블랙") >= 0) return "blackbelt";
+  if(low.indexOf("teen") >= 0 || s.indexOf("틴") >= 0 || s.indexOf("청소년") >= 0) return "teen";
+  if(low.indexOf("adult") >= 0 || s.indexOf("성인") >= 0) return "adult";
+  if(low.indexOf("junior") >= 0 || s.indexOf("주니어") >= 0) return "junior";
+  return "";
+}
+function parseBeltVal(v){
+  let s = String(v == null ? "" : v).trim().toUpperCase().replace(/[\s_]+/g, " ");
+  if(!s) return "";
+  if(BELTS.indexOf(s) >= 0) return s;
+  s = s.replace(/STRIPED|STRIPE/g, "S.").replace(/\s*S\.?\s*$/, " S.").trim();
+  if(BELTS.indexOf(s) >= 0) return s;
+  const bases = ["WHITE","YELLOW","ORANGE","GREEN","BLUE","BROWN","RED","BLACK"];
+  const head = s.split(" ")[0];
+  for(let i = 0; i < bases.length; i++){
+    if(head.indexOf(bases[i]) === 0) return s.indexOf("S.") >= 0 ? bases[i] + " S." : bases[i];
+  }
+  const dan = /^(\d)\s*(DAN|PUM|단|품)/.exec(s);
+  if(dan) return dan[1] + " " + (dan[2] === "PUM" || dan[2] === "품" ? "PUM" : "DAN");
+  return "";
+}
+function parseActiveVal(v){
+  const s = String(v == null ? "" : v).trim().toLowerCase();
+  if(!s) return null;
+  if(["0","퇴원","false","n","no","inactive","비활성","x"].indexOf(s) >= 0) return 0;
+  if(["1","재원","true","y","yes","active","활성","o"].indexOf(s) >= 0) return 1;
+  return null;
+}
+function parseAttStatusVal(v){
+  const s = String(v == null ? "" : v).trim().toLowerCase();
+  if(!s) return "none";
+  if(s.indexOf("지각") >= 0 || s.indexOf("late") >= 0 || s.indexOf("tardy") >= 0) return "late";
+  if(s.indexOf("결석") >= 0 || s.indexOf("absent") >= 0 || s === "x" || s === "×") return "absent";
+  if(s.indexOf("출석") >= 0 || s.indexOf("present") >= 0 || s === "o") return "present";
+  return "none";
+}
+function readFileText(file, cb){
+  if(!file){ return; }
+  const fr = new FileReader();
+  fr.onload = function(){
+    let text = "";
+    try { text = new TextDecoder("utf-8", { fatal: true }).decode(fr.result); }
+    catch(e1){
+      try { text = new TextDecoder("euc-kr").decode(fr.result); }
+      catch(e2){ text = new TextDecoder("utf-8").decode(fr.result); }
+    }
+    cb(text);
+  };
+  fr.onerror = function(){ toast("파일을 읽지 못했습니다"); };
+  fr.readAsArrayBuffer(file);
+}
+
+/* ── 명단 CSV 내보내기 ───────────────────── */
+function csvRosterRows(){
+  const rows = [["고유번호","이름","영문명","반","반ID","띠","입회일","수강료시작","수강료만료","수강료금액","상태"]];
+  STUDENTS.forEach(function(s){
+    const p = profileOf(s);
+    const c = CLS_BY_ID[s.cls];
+    rows.push([
+      s.no, s.name, p.name_en || "", c ? (c.tab || c.name) : s.cls, s.cls, beltOf(s) || "",
+      p.joined || "", p.fee_start || "", p.fee_end || "",
+      (p.fee_amount === "" || p.fee_amount === null || p.fee_amount === undefined) ? "" : p.fee_amount,
+      isActive(s) ? "재원" : "퇴원"
+    ]);
+  });
+  return rows;
+}
+function monthSessions(month){
+  const set = {};
+  CLASSES.forEach(function(c){
+    classSessionDates(c.id).forEach(function(d){ if(d.slice(0, 7) === month) set[d] = 1; });
+  });
+  return Object.keys(set).sort();
+}
+function attDateCsvRows(date){
+  const rows = [["날짜","고유번호","이름","반","상태","출석시간"]];
+  CLASSES.forEach(function(c){
+    ofClass(c.id).forEach(function(s){
+      const active = isActive(s);
+      const st = active ? attStatus(c.id, date, s.no) : "none";
+      rows.push([date, s.no, s.name, c.tab || c.ko, active ? ATT_LABEL[st] : "퇴원", active ? (attTime(c.id, date, s.no) || "") : ""]);
+    });
+  });
+  return rows;
+}
+function attMonthCsvRows(month){
+  const dates = monthSessions(month);
+  const head = ["고유번호","이름","반"].concat(dates.map(function(d){ return d.slice(5); }));
+  const rows = [head];
+  STUDENTS.forEach(function(s){
+    const c = CLS_BY_ID[s.cls];
+    const line = [s.no, s.name, c ? (c.tab || c.ko) : s.cls];
+    dates.forEach(function(d){
+      const st = attStatus(s.cls, d, s.no);
+      const t = attTime(s.cls, d, s.no);
+      line.push(st === "none" ? "" : (ATT_LABEL[st] + (t ? " " + t : "")));
+    });
+    rows.push(line);
+  });
+  return { dates: dates, rows: rows };
+}
+function csvAction(kind){
+  const d = CSV_DATE || UI.attDate || todayISO();
+  if(kind === "roster"){
+    downloadText("KXT_명단_" + todayISO() + ".csv", toCsvText(csvRosterRows()));
+    return;
+  }
+  if(kind === "attdate"){
+    downloadText("KXT_출석_" + d + ".csv", toCsvText(attDateCsvRows(d)));
+    return;
+  }
+  if(kind === "attmonth"){
+    const m = CSV_MONTH || d.slice(0, 7);
+    const r = attMonthCsvRows(m);
+    if(!r.dates.length){ toast("이 달에는 출석 기록이 없습니다"); return; }
+    downloadText("KXT_출석표_" + m + ".csv", toCsvText(r.rows));
+    return;
+  }
+}
+
+/* ── 명단 CSV 가져오기 ───────────────────── */
+function rosterCsvRead(text){
+  const table = parseCsvText(text);
+  if(table.length < 2){ toast("CSV에 데이터 행이 없습니다"); return; }
+  const map = csvHeaderMap(table[0], ["no","name","name_en","cls","belt","joined","fee_start","fee_end","fee_amount","active"]);
+  if(map.no === undefined || map.name === undefined){ toast("머리글에 고유번호·이름 열이 필요합니다"); return; }
+  const seen = {};
+  const rows = [];
+  table.slice(1).forEach(function(raw, idx){
+    const line = idx + 2;
+    function cell(f){ return map[f] === undefined ? "" : String(raw[map[f]] == null ? "" : raw[map[f]]).trim(); }
+    const digits = cell("no").replace(/[^\d]/g, "");
+    const no = digits ? (digits.length >= 3 ? digits.slice(-3) : digits.padStart(3, "0")) : "";
+    const name = cell("name");
+    const clsRaw = cell("cls");
+    const cls = parseClassVal(clsRaw);
+    const beltRaw = cell("belt");
+    const belt = parseBeltVal(beltRaw);
+    const r = {
+      line: line, no: no, name: name, name_en: cell("name_en"),
+      cls: cls, clsRaw: clsRaw, belt: belt, beltRaw: beltRaw,
+      joined: parseDateLoose(cell("joined")),
+      fee_start: parseDateLoose(cell("fee_start")),
+      fee_end: parseDateLoose(cell("fee_end")),
+      fee_amount: cell("fee_amount").replace(/[^\d.]/g, ""),
+      active: parseActiveVal(cell("active")),
+      action: "new", status: "ok", notes: []
+    };
+    let bad = false;
+    if(!no){ r.notes.push("고유번호 없음"); bad = true; }
+    else if(seen[no] !== undefined){ r.notes.push("파일 안 번호 중복 (" + seen[no] + "행)"); bad = true; }
+    if(no && seen[no] === undefined) seen[no] = line;
+    if(!name){ r.notes.push("이름 없음"); bad = true; }
+    if(clsRaw && !cls){ r.notes.push("반 값 확인: " + clsRaw); bad = true; }
+    if(!cls && no && !BY_NO[no]){ r.notes.push("반 없음"); bad = true; }
+    if(beltRaw && !belt) r.notes.push("띠 값 확인: " + beltRaw);
+    if(r.fee_amount !== "" && isNaN(Number(r.fee_amount))){ r.notes.push("금액이 숫자가 아님"); bad = true; }
+    const exist = no ? BY_NO[no] : null;
+    if(exist){
+      if(normalizeName(exist.name) === normalizeName(name)){
+        r.action = "update";
+        if(!isActive(exist)) r.notes.push("퇴원 번호 재사용");
+      } else {
+        r.action = "conflict";
+        r.notes.push("번호 충돌: 기존 " + exist.name + " (" + (isActive(exist) ? "재원" : "퇴원") + ")");
+        bad = true;
+      }
+    } else if(no){
+      const same = STUDENTS.filter(function(s){ return s.no !== no && normalizeName(s.name) === normalizeName(name); });
+      if(same.length){
+        r.notes.push("동명 후보: " + same.slice(0, 3).map(function(s){ return s.no + " " + s.name; }).join(", ") + " — 별도 등록");
+      }
+    }
+    r.status = bad ? "err" : (r.notes.length ? "warn" : "ok");
+    rows.push(r);
+  });
+  CSV_IMPORT.roster = { rows: rows, at: new Date().toISOString() };
+  renderCsvRosterPreview();
+  toast(rows.length + "행을 읽었습니다 — 미리보기를 확인하세요");
+}
+function renderCsvRosterPreview(){
+  const box = document.getElementById("csvRosterPrev");
+  if(!box) return;
+  const st = CSV_IMPORT.roster;
+  if(!st){ box.innerHTML = ""; return; }
+  const okRows = st.rows.filter(function(r){ return r.status !== "err"; });
+  const fresh = okRows.filter(function(r){ return r.action === "new"; }).length;
+  const upd = okRows.filter(function(r){ return r.action === "update"; }).length;
+  const err = st.rows.length - okRows.length;
+  box.innerHTML = '<div class="csv-sum"><span>전체 ' + st.rows.length + '</span><span>신규 ' + fresh + '</span><span>갱신 ' + upd + '</span><span>제외 ' + err + '</span></div>' +
+    '<div class="csv-wrap"><table class="csv-tbl"><thead><tr><th>행</th><th>구분</th><th>번호</th><th>이름</th><th>반</th><th>띠</th><th>입회일</th><th>만료일</th><th>금액</th><th>비고</th></tr></thead><tbody>' +
+    st.rows.map(function(r){
+      const lbl = r.status === "err" ? "제외" : (r.action === "update" ? "갱신" : "신규");
+      return '<tr class="' + (r.status === "err" ? "bad" : (r.status === "warn" ? "warn" : "")) + '">' +
+        '<td>' + r.line + '</td><td>' + lbl + '</td><td>' + esc(r.no) + '</td><td>' + esc(r.name) + '</td>' +
+        '<td>' + esc(r.cls ? clsName(r.cls) : (r.clsRaw || "—")) + '</td><td>' + esc(r.belt || r.beltRaw || "—") + '</td>' +
+        '<td>' + esc(r.joined || "—") + '</td><td>' + esc(r.fee_end || "—") + '</td><td>' + esc(r.fee_amount === "" ? "—" : r.fee_amount) + '</td>' +
+        '<td>' + esc(r.notes.join(" · ")) + '</td></tr>';
+    }).join("") + '</tbody></table></div>' +
+    '<div class="row2" style="margin-top:9px"><button type="button" class="btn ghost sm" data-csvclear="roster">취소</button>' +
+    '<button type="button" class="btn solid sm" data-csvapply="roster"' + (okRows.length ? '' : ' disabled style="opacity:.45"') + '>가져오기 실행 (' + okRows.length + '건)</button></div>' +
+    '<div class="tiny muted" style="margin-top:6px">자동 병합은 하지 않습니다. 제외된 행은 아무것도 바꾸지 않고, 동명 후보는 별도 수련생으로 등록됩니다.</div>';
+}
+function applyRosterCsv(){
+  const st = CSV_IMPORT.roster;
+  if(!st) return;
+  const reg = regAll();
+  const now = new Date().toISOString();
+  const by = UI.role === "coach" ? "사범" : "대표";
+  let nNew = 0, nUpd = 0, nSkip = 0;
+  st.rows.forEach(function(r){
+    if(r.status === "err"){ nSkip++; return; }
+    const exist = BY_NO[r.no] || null;
+    const oldP = exist ? profileOf(exist) : null;
+    const p = {
+      no: r.no, name: r.name,
+      name_en: r.name_en || (oldP ? oldP.name_en : ""),
+      cls: r.cls || (oldP ? oldP.cls : "junior"),
+      joined: r.joined || (oldP ? oldP.joined : ""),
+      belt: r.belt || (oldP ? oldP.belt : ""),
+      fee_start: r.fee_start || (oldP ? oldP.fee_start : ""),
+      fee_end: r.fee_end || (oldP ? oldP.fee_end : ""),
+      fee_amount: r.fee_amount === "" ? (oldP ? oldP.fee_amount : "") : Number(r.fee_amount),
+      birth: oldP ? oldP.birth : "",
+      guardian_name: oldP ? oldP.guardian_name : "",
+      guardian_phone: oldP ? oldP.guardian_phone : "",
+      guardian_lang: oldP ? oldP.guardian_lang : "English",
+      consent_notice: oldP ? oldP.consent_notice : 1,
+      consent_photo: oldP ? oldP.consent_photo : 1,
+      memo: oldP ? oldP.memo : "",
+      active: r.active === null || r.active === undefined ? (oldP ? oldP.active : 1) : r.active,
+      created_at: oldP ? (oldP.created_at || now) : now,
+      updated_at: now, updated_by: by,
+      history: (oldP && Array.isArray(oldP.history)) ? oldP.history.slice() : [],
+      custom: oldP ? !!oldP.custom : true
+    };
+    p.history.push({ at: now, by: by, action: "CSV 가져오기", fields: [exist ? "갱신" : "신규"] });
+    if(p.history.length > PROFILE_HISTORY_MAX) p.history = p.history.slice(-PROFILE_HISTORY_MAX);
+    reg[r.no] = p;
+    if(exist){
+      applyProfileToStudent(exist, p); nUpd++;
+    } else {
+      const ns = studentFromProfile(p);
+      ns.active = p.active !== 0;
+      STUDENTS.push(ns);
+      STUDENTS.sort(function(a, b){ return a.no < b.no ? -1 : a.no > b.no ? 1 : 0; });
+      BY_NO[r.no] = ns; nNew++;
+    }
+    if(p.belt) LS.set("kxt.belt." + r.no, p.belt);
+    if(p.fee_end){
+      const ov = LS.rawGet("kxt.fee." + r.no, null);
+      LS.set("kxt.fee." + r.no, Object.assign({ pd: p.fee_end, status: null, note: "" }, ov || {}, { pd: p.fee_end }));
+    }
+  });
+  LS.set(PROFILE_KEY, reg);
+  CSV_IMPORT.roster = null;
+  renderScreen();
+  toast("명단 가져오기 완료 · 신규 " + nNew + " · 갱신 " + nUpd + (nSkip ? " · 제외 " + nSkip : ""));
+  if(SYNC.hasPin()){ try { SYNC.syncNow(); } catch(e){} }
+}
+
+/* ── 출석 CSV 가져오기 ───────────────────── */
+function attCsvRead(text){
+  const table = parseCsvText(text);
+  if(table.length < 2){ toast("CSV에 데이터 행이 없습니다"); return; }
+  const map = csvHeaderMap(table[0], ["date","no","name","cls","att_status","time"]);
+  if(map.date === undefined || (map.no === undefined && map.name === undefined)){
+    toast("머리글에 날짜와 고유번호(또는 이름) 열이 필요합니다"); return;
+  }
+  const seen = {};
+  const rows = [];
+  table.slice(1).forEach(function(raw, idx){
+    const line = idx + 2;
+    function cell(f){ return map[f] === undefined ? "" : String(raw[map[f]] == null ? "" : raw[map[f]]).trim(); }
+    const date = parseDateLoose(cell("date"));
+    const digits = cell("no").replace(/[^\d]/g, "");
+    let no = digits ? (digits.length >= 3 ? digits.slice(-3) : digits.padStart(3, "0")) : "";
+    let s = no ? BY_NO[no] : null;
+    let name = cell("name");
+    const statusRaw = cell("att_status") || cell("active");
+    const status = parseAttStatusVal(statusRaw);
+    const time = parseHM(cell("time"));
+    const key = date + "|" + (no || name.toUpperCase());
+    const r = { line: line, date: date, no: no, name: name, status: status, statusRaw: statusRaw, time: time, notes: [], status_: "ok", s: null };
+    if(!date){ r.notes.push("날짜 형식 확인"); r.status_ = "err"; }
+    if(!s && !no && name){
+      const cands = STUDENTS.filter(function(x){ return normalizeName(x.name) === normalizeName(name); });
+      if(cands.length === 1){ s = cands[0]; no = s.no; }
+      else if(cands.length > 1){ r.notes.push("동명 " + cands.length + "명 — 고유번호 필요"); r.status_ = "err"; }
+      else { r.notes.push("이름으로 찾지 못함"); r.status_ = "err"; }
+    }
+    if(!s){ r.notes.push("수련생 없음 (" + (no || name) + ")"); r.status_ = "err"; }
+    if(seen[key] !== undefined){ r.notes.push("파일 안 중복 (" + seen[key] + "행)"); r.status_ = "err"; }
+    if(!seen[key]) seen[key] = line;
+    if(s && s.cls && clsIdOf(s) !== (parseClassVal(cell("cls")) || s.cls) && parseClassVal(cell("cls"))) r.notes.push("반이 달라 수련생 반으로 기록");
+    if(!r.status_) r.status_ = "ok";
+    if(r.status_ !== "err" && r.notes.length) r.status_ = "warn";
+    r.s = s;
+    rows.push(r);
+  });
+  CSV_IMPORT.att = { rows: rows, at: new Date().toISOString() };
+  renderCsvAttPreview();
+  toast(rows.length + "행을 읽었습니다 — 미리보기를 확인하세요");
+}
+function clsIdOf(s){ return s ? s.cls : ""; }
+function renderCsvAttPreview(){
+  const box = document.getElementById("csvAttPrev");
+  if(!box) return;
+  const st = CSV_IMPORT.att;
+  if(!st){ box.innerHTML = ""; return; }
+  const okRows = st.rows.filter(function(r){ return r.status_ !== "err"; });
+  box.innerHTML = '<div class="csv-sum"><span>전체 ' + st.rows.length + '</span><span>반영 ' + okRows.length + '</span><span>제외 ' + (st.rows.length - okRows.length) + '</span></div>' +
+    '<div class="csv-wrap"><table class="csv-tbl"><thead><tr><th>행</th><th>날짜</th><th>번호</th><th>이름</th><th>상태</th><th>시간</th><th>비고</th></tr></thead><tbody>' +
+    st.rows.map(function(r){
+      return '<tr class="' + (r.status_ === "err" ? "bad" : (r.status_ === "warn" ? "warn" : "")) + '">' +
+        '<td>' + r.line + '</td><td>' + esc(r.date || "—") + '</td><td>' + esc(r.no || "—") + '</td>' +
+        '<td>' + esc(r.s ? r.s.name : (r.name || "—")) + '</td><td>' + ATT_LABEL[r.status] + '</td><td>' + esc(r.time || "—") + '</td>' +
+        '<td>' + esc(r.notes.join(" · ")) + '</td></tr>';
+    }).join("") + '</tbody></table></div>' +
+    '<div class="row2" style="margin-top:9px"><button type="button" class="btn ghost sm" data-csvclear="att">취소</button>' +
+    '<button type="button" class="btn solid sm" data-csvapply="att"' + (okRows.length ? '' : ' disabled style="opacity:.45"') + '>출석 반영 (' + okRows.length + '건)</button></div>';
+}
+function applyAttCsv(){
+  const st = CSV_IMPORT.att;
+  if(!st) return;
+  let n = 0, skip = 0;
+  st.rows.forEach(function(r){
+    if(r.status_ === "err" || !r.s || !r.date){ skip++; return; }
+    markAtt(r.s.cls, r.date, r.s.no, r.status);
+    if(r.time && (r.status === "present" || r.status === "late")) setAttTime(r.s.cls, r.date, r.s.no, r.time);
+    n++;
+  });
+  CSV_IMPORT.att = null;
+  renderScreen();
+  toast("출석 반영 완료 · " + n + "건" + (skip ? " · 제외 " + skip : ""));
+  if(SYNC.hasPin()){ try { SYNC.syncNow(); } catch(e){} }
+}
+
+/* ── CSV 화면 ────────────────────────────── */
+function renderCsv(){
+  const d = CSV_DATE || UI.attDate || todayISO();
+  const m = CSV_MONTH || d.slice(0, 7);
+  const sessions = monthSessions(m).length;
+  const html = '' +
+  '<div class="sec-head"><div><span class="eyebrow">CSV · Backup</span><h2>CSV 가져오기 · 내보내기</h2></div><span class="tiny muted">UTF-8 BOM</span></div>' +
+  '<div class="card tight">' +
+    '<div class="card-h"><h3>수련생 명단 내보내기</h3><span class="meta">' + STUDENTS.length + ' rows</span></div>' +
+    '<div class="sm muted" style="margin-bottom:9px">고유번호·이름·영문명·반·띠·입회일·수강료 시작/만료/금액·상태만 담습니다. 보호자 연락처·생년월일은 빠집니다.</div>' +
+    '<button type="button" class="btn solid" data-csv="roster" style="width:100%">명단 CSV 내려받기</button>' +
+  '</div>' +
+  '<div class="card tight">' +
+    '<div class="card-h"><h3>수련생 명단 가져오기</h3><span class="meta">import</span></div>' +
+    '<div class="sm muted" style="margin-bottom:8px">첫 줄에 머리글(고유번호, 이름, 반 …)이 필요합니다. 번호와 이름이 같은 기존 수련생은 갱신되고, 번호는 같은데 이름이 다르면 충돌로 제외합니다.</div>' +
+    '<label class="csv-drop" for="csvRosterFile">📄 명단 CSV 파일 선택</label>' +
+    '<input type="file" id="csvRosterFile" accept=".csv,text/csv" style="display:none">' +
+    '<div id="csvRosterPrev"></div>' +
+  '</div>' +
+  '<div class="card tight">' +
+    '<div class="card-h"><h3>출석 CSV 내보내기</h3><span class="meta">' + (sessions ? sessions + " sessions" : "—") + '</span></div>' +
+    '<div class="row2" style="margin-bottom:8px">' +
+      '<div class="field" style="margin:0"><label>날짜</label><input type="date" id="csvAttDate" value="' + esc(d) + '"></div>' +
+      '<div class="field" style="margin:0"><label>월</label><input type="month" id="csvAttMonth" value="' + esc(m) + '"></div>' +
+    '</div>' +
+    '<div class="row2"><button type="button" class="btn" data-csv="attdate">이 날짜 출석표</button><button type="button" class="btn" data-csv="attmonth">이 달 전체 출석표</button></div>' +
+  '</div>' +
+  '<div class="card tight">' +
+    '<div class="card-h"><h3>출석 CSV 가져오기</h3><span class="meta">import</span></div>' +
+    '<div class="sm muted" style="margin-bottom:8px">머리글: 날짜, 고유번호, 상태(출석·지각·결석·미체크), 시간(선택). 내보낸 출석표를 고쳐 다시 올릴 수 있습니다.</div>' +
+    '<label class="csv-drop" for="csvAttFile">📄 출석 CSV 파일 선택</label>' +
+    '<input type="file" id="csvAttFile" accept=".csv,text/csv" style="display:none">' +
+    '<div id="csvAttPrev"></div>' +
+  '</div>' +
+  '<div class="card tight"><div class="tiny muted">가져오기는 미리보기에서 [가져오기 실행]을 눌러야 반영됩니다. 빨간 행은 제외, 노란 행은 주의(그대로 반영)입니다. 얼굴 사진은 CSV에 담기지 않고 이 기기에만 저장됩니다.</div></div>';
+  setTimeout(function(){ renderCsvRosterPreview(); renderCsvAttPreview(); }, 0);
+  return html;
+}
+
+/* ── 새 화면 이벤트 ─────────────────────────── */
+document.addEventListener("click", function(e){
+  const t = e.target;
+  const hit = function(sel){ return t.closest(sel); };
+  let n;
+
+  if((n = hit("[data-face]"))){ kioskCheck(n.getAttribute("data-face")); return; }
+
+  if((n = hit("[data-attcycle]"))){
+    const v = String(n.getAttribute("data-attcycle")).split("|");
+    const cls = v[0], no = v[1];
+    const s0 = BY_NO[no];
+    if(!s0 || !isActive(s0)){ toast("퇴원 수련생은 상태를 바꿀 수 없습니다"); return; }
+    const cur = attStatus(cls, UI.attDate, no);
+    const next = nextAttStatus(cur);
+    markAtt(cls, UI.attDate, no, next);
+    renderScreen();
+    toast(s0.name + " · " + ATT_LABEL[next]);
+    return;
+  }
+
+  if((n = hit("[data-attquick]"))){
+    UI.attDate = n.getAttribute("data-attquick") === "yesterday" ? addDays(todayISO(), -1) : todayISO();
+    renderScreen(); return;
+  }
+
+  if((n = hit("[data-csv]"))){
+    csvAction(n.getAttribute("data-csv"));
+    return;
+  }
+
+  if((n = hit("[data-csvapply]"))){
+    const kind = n.getAttribute("data-csvapply");
+    if(kind === "roster") applyRosterCsv();
+    else if(kind === "att") applyAttCsv();
+    return;
+  }
+
+  if((n = hit("[data-csvclear]"))){
+    const kind = n.getAttribute("data-csvclear");
+    if(kind === "roster") CSV_IMPORT.roster = null; else CSV_IMPORT.att = null;
+    renderScreen(); return;
+  }
+
+  if((n = hit("[data-photodel]"))){
+    stPhotoDraft.data = "";
+    stPhotoDraft.changed = true;
+    const pv = document.getElementById("stPhotoPrev");
+    const nm = document.getElementById("stName") ? document.getElementById("stName").value : "";
+    if(pv) pv.innerHTML = '<span class="avatar" style="background:#EFE6D5;color:#7A6A58;font-size:22px">' + esc(initialsOf(nm)) + '</span>';
+    const note = document.getElementById("stPhotoNote");
+    if(note) note.textContent = "사진을 비웠습니다 · 저장을 눌러 반영";
+    return;
+  }
+});
+
+document.addEventListener("change", function(e){
+  const t = e.target;
+  if(t.id === "attDatePick"){ if(t.value){ UI.attDate = t.value; renderScreen(); } return; }
+  if(t.id === "csvAttDate"){ CSV_DATE = t.value; return; }
+  if(t.id === "csvAttMonth"){ CSV_MONTH = t.value; return; }
+  if(t.id === "csvRosterFile"){
+    const f = t.files && t.files[0];
+    if(f) readFileText(f, rosterCsvRead);
+    t.value = "";
+    return;
+  }
+  if(t.id === "csvAttFile"){
+    const f = t.files && t.files[0];
+    if(f) readFileText(f, attCsvRead);
+    t.value = "";
+    return;
+  }
+});
+
+document.addEventListener("input", function(e){
+  if(e.target.id === "faceSearch"){
+    const q = e.target.value.trim().toLowerCase();
+    document.querySelectorAll("#faceGrid .facecard").forEach(function(card){
+      const hay = card.getAttribute("data-hay") || "";
+      card.style.display = (!q || hay.indexOf(q) >= 0) ? "" : "none";
+    });
+  }
+});
 
 /* ═══ 시작 ═════════════════════════════════════ */
 function updatePinBanner(){
