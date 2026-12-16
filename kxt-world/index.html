@@ -393,11 +393,11 @@ const DOJANG = {
 };
 
 const CLASSES = [
-  { id: "toddler",  name: "Toddler class",       ko: "토들러부",        code: "TD", fee: 0 },
-  { id: "junior",   name: "Junior class",        ko: "주니어부",        code: "JR", fee: 0 },
-  { id: "blackbelt",name: "BLACK BELT (JUNIOR)", ko: "블랙벨트 주니어", code: "BB", fee: 0 },
-  { id: "teen",     name: "TEENAGER class",      ko: "틴에이저부",      code: "TN", fee: 0 },
-  { id: "adult",    name: "Adult class",         ko: "성인부",          code: "AD", fee: 0 }
+  { id: "toddler",  name: "Toddler class",       ko: "토들러부",        code: "TD", fee: 0, tab: "Toddler" },
+  { id: "junior",   name: "Junior class",        ko: "주니어부",        code: "JR", fee: 0, tab: "Junior" },
+  { id: "blackbelt",name: "BLACK BELT (JUNIOR)", ko: "블랙벨트 주니어", code: "BB", fee: 0, tab: "Black Belt" },
+  { id: "teen",     name: "TEENAGER class",      ko: "틴에이저부",      code: "TN", fee: 0, tab: "Teenager" },
+  { id: "adult",    name: "Adult class",         ko: "성인부",          code: "AD", fee: 0, tab: "Adult" }
 ];
 
 /* 12월 출석부에 기록된 수업일 (DEC.2026) */
@@ -547,100 +547,242 @@ const BELT_COLOR = {
 </script>
 <script>
 "use strict";
-/* ═══ 저장소 & 클라우드 동기화 ═════════════════ */
+/* ═══ 저장소 & 클라우드 동기화 (공통 규격 v1 · offline_queue) ═══ */
+const DEFAULT_EXEC_URL = "https://script.google.com/macros/s/AKfycbwfgRTAAKqOyLIZWqWOMoqOOULqyCR3Ii2Ng6_Lv-zUQAAyhsBx35-PSzfkbauERomZ/exec";
 const SYNC_CFG = {
-  defaultUrl: "",
-  defaultPin: "3322",
-  sheetUrl: "https://docs.google.com/spreadsheets/d/14vLrzJFGx79HKghFMhEQhP8K9VfBDtVo1OlZ4x7j0aU/edit"
+  defaultUrl: DEFAULT_EXEC_URL,
+  sheetUrl: "https://docs.google.com/spreadsheets/d/14vLrzJFGx79HKghFMhEQhP8K9VfBDtVo1OlZ4x7j0aU/edit",
+  schema: "v1",
+  queueKey: "kxt.offline_queue",
+  metaKey: "kxt.v1.meta",
+  localOnlyPrefixes: ["kxt.sync.", "kxt.offline_queue", "kxt.v1.meta"]
 };
 const LS = {
   get(k, d){ try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch(e){ return d; } },
-  set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} if(typeof SYNC !== "undefined" && !SYNC.applying && k.indexOf("kxt.sync.") !== 0) SYNC.enqueue(k, v, false); },
-  del(k){ try { localStorage.removeItem(k); } catch(e){} if(typeof SYNC !== "undefined" && !SYNC.applying && k.indexOf("kxt.sync.") !== 0) SYNC.enqueue(k, null, true); },
-  keys(prefix){ const out=[]; try{ for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(k && k.indexOf(prefix)===0) out.push(k);} }catch(e){} return out; }
+  set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} if(typeof SYNC !== "undefined" && !SYNC.applying && !SYNC.isLocalOnly(k)) SYNC.enqueue(); },
+  del(k){ try { localStorage.removeItem(k); } catch(e){} if(typeof SYNC !== "undefined" && !SYNC.applying && !SYNC.isLocalOnly(k)) SYNC.enqueue(); },
+  keys(prefix){ const out=[]; try{ for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(k && k.indexOf(prefix)===0) out.push(k);} }catch(e){} return out; },
+  rawGet(k, d){ try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch(e){ return d; } },
+  rawSet(k, v){ try { if(v === null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch(e){} }
 };
 const SYNC = {
   applying: false,
-  queue: {},
-  removes: {},
+  pushing: false,
   timer: null,
+  retryTimer: null,
+  lastError: null,
+  sourceApp(){ return SYNC.isMiniApp() ? "kxt-miniapp" : "kxt-web"; },
+  isLocalOnly(k){ return !k || SYNC_CFG.localOnlyPrefixes.some(function(p){ return k.indexOf(p) === 0; }); },
+  now(){ return new Date().toISOString(); },
+  cmp(a, b){ a = String(a == null ? "" : a); b = String(b == null ? "" : b); return a < b ? -1 : a > b ? 1 : 0; },
+  hash(str){ let h = 5381; const s = String(str == null ? "" : str); for(let i=0;i<s.length;i++){ h = ((h << 5) + h + s.charCodeAt(i)) | 0; } return (h >>> 0).toString(36); },
+  isMiniApp(){ return typeof window.initialData !== "undefined"; },
   getUrl(){ try { return localStorage.getItem("kxt.sync.url") || SYNC_CFG.defaultUrl; } catch(e){ return SYNC_CFG.defaultUrl; } },
-  getPin(){ try { return localStorage.getItem("kxt.sync.pin") || SYNC_CFG.defaultPin; } catch(e){ return SYNC_CFG.defaultPin; } },
+  getPin(){ try { return localStorage.getItem("kxt.sync.pin") || ""; } catch(e){ return ""; } },
+  hasPin(){ return !!SYNC.getPin(); },
   setBadge(cls, txt){
     const b = document.getElementById("syncBtn");
     if(!b) return;
     b.className = "sync-pill" + (cls ? " " + cls : "");
     b.textContent = txt;
   },
-  collectLocalState(){
-    const out = {};
-    LS.keys("kxt.").forEach(function(k){
-      if(k.indexOf("kxt.sync.") === 0) return;
-      const v = LS.get(k, null);
-      if(v !== null) out[k] = v;
+  /* ── 민감정보 제외 필터 (연락처·급여·세금·PIN 해시 등) ── */
+  SENSITIVE_KEYS: ["phone","mobile","contact","whatsapp","email","address","salary","wage","payroll","급여","세금","tax","income","pin_hash","pinhash","password","resident","rrn","bank","account","card","연락처","전화"],
+  isSensitiveKey(k){
+    const s = String(k || "").toLowerCase();
+    if(s === "tel" || s.indexOf("_tel") >= 0 || s.indexOf("tel_") >= 0) return true;
+    for(let i=0;i<SYNC.SENSITIVE_KEYS.length;i++){ if(s.indexOf(SYNC.SENSITIVE_KEYS[i]) >= 0) return true; }
+    return false;
+  },
+  sanitize(v){
+    if(Array.isArray(v)) return v.map(function(x){ return SYNC.sanitize(x); });
+    if(v && typeof v === "object"){
+      const out = {};
+      Object.keys(v).forEach(function(k){
+        if(SYNC.isSensitiveKey(k)) return;
+        out[k] = SYNC.sanitize(v[k]);
+      });
+      return out;
+    }
+    return v;
+  },
+  /* ── 공통 규격 v1: 모든 레코드에 id·created_at·updated_at·deleted·source_app ── */
+  rawCollections(){
+    const out = [];
+    const push = function(collection, rec){ out.push({ collection: collection, record: rec }); };
+    const st = settings();
+    CLASSES.forEach(function(c){
+      const t = (st.times && st.times[c.id]) || {};
+      push("classes", { id:"class:"+c.id, class_id:c.id, name:c.name, ko:c.ko, code:c.code, tab:c.tab||c.name, fee: clsFee(c.id)||0, days:t.days||"", time:t.time||"" });
     });
+    STUDENTS.forEach(function(s){
+      const ov = LS.rawGet("kxt.fee."+s.no, null);
+      push("students", { id:"student:"+s.no, no:s.no, name:s.name, class_id:s.cls, due_date:s.pd||null, due_text:s.pdText||"", belt: beltOf(s)||"", active: s.active !== false });
+      push("payments", { id:"payment:"+s.no, student_no:s.no, class_id:s.cls,
+        due_date: ov ? (ov.pd || null) : (s.pd || null),
+        status_override: (ov && ov.status) ? ov.status : null,
+        note: (ov && ov.note) ? ov.note : "" });
+    });
+    CLASSES.forEach(function(c){
+      classSessionDates(c.id).forEach(function(date){
+        attList(c.id, date).forEach(function(no){
+          push("attendance", { id:"att:"+c.id+":"+date+":"+no, class_id:c.id, student_no:no, date:date, present:true });
+        });
+      });
+    });
+    STUDENTS.forEach(function(s){
+      const hs = promos(s.no).slice().sort(function(a,b){ return SYNC.cmp(a.date, b.date) || SYNC.cmp(a.belt, b.belt); });
+      hs.forEach(function(h){
+        push("promotions", { id:"promo:"+s.no+":"+(h.date||"")+":"+(h.belt||""), student_no:s.no, date:h.date||"", belt:h.belt||"" });
+      });
+      const ms = notesOf(s.no).slice().sort(function(a,b){ return SYNC.cmp(a.date, b.date) || SYNC.cmp(SYNC.hash(a.text), SYNC.hash(b.text)); });
+      ms.forEach(function(m){
+        push("memos", { id:"memo:"+s.no+":"+(m.date||"")+":"+SYNC.hash(m.text||""), student_no:s.no, date:m.date||"", text:m.text||"" });
+      });
+      const hr = healthOf(s.no).slice().sort(function(a,b){ return SYNC.cmp(a.date, b.date); });
+      hr.forEach(function(r){
+        push("health", { id:"health:"+s.no+":"+(r.date||""), student_no:s.no, date:r.date||"", h:(r.h==null?"":String(r.h)), w:(r.w==null?"":String(r.w)), jump:(r.jump==null?"":String(r.jump)), kick:(r.kick==null?"":String(r.kick)), flex:(r.flex==null?"":String(r.flex)) });
+      });
+    });
+    LS.keys("kxt.notice.").forEach(function(k){ const v = LS.rawGet(k, null); if(v && v.id) push("notices", { id:"notice:"+v.id, date:v.date||"", title:v.title||"", body:v.body||"", by:v.by||"" }); });
+    LS.keys("kxt.event.").forEach(function(k){ const v = LS.rawGet(k, null); if(v && v.id) push("events", { id:"event:"+v.id, date:v.date||"", title:v.title||"", type:v.type||"" }); });
     return out;
   },
-  applyRemoteState(state){
-    if(!state || typeof state !== "object") return;
-    SYNC.applying = true;
-    try {
-      Object.keys(state).forEach(function(k){
-        if(k.indexOf("kxt.sync.") === 0) return;
-        try { localStorage.setItem(k, JSON.stringify(state[k])); } catch(e){}
-      });
-    } finally {
-      SYNC.applying = false;
-    }
+  toRaw(collection, rec){
+    if(!rec) return null;
+    const str = function(v){ return v == null ? "" : String(v); };
+    if(collection === "classes") return { id:rec.id, class_id:str(rec.class_id), name:str(rec.name), ko:str(rec.ko), code:str(rec.code), tab:str(rec.tab), fee:Number(rec.fee)||0, days:str(rec.days), time:str(rec.time) };
+    if(collection === "students") return { id:rec.id, no:str(rec.no), name:str(rec.name), class_id:str(rec.class_id), due_date:rec.due_date == null ? null : String(rec.due_date), due_text:str(rec.due_text), belt:str(rec.belt), active:rec.active !== false };
+    if(collection === "payments") return { id:rec.id, student_no:str(rec.student_no), class_id:str(rec.class_id), due_date:rec.due_date == null ? null : String(rec.due_date), status_override:rec.status_override == null ? null : String(rec.status_override), note:str(rec.note) };
+    if(collection === "attendance") return { id:rec.id, class_id:str(rec.class_id), student_no:str(rec.student_no), date:str(rec.date), present:rec.present !== false };
+    if(collection === "promotions") return { id:rec.id, student_no:str(rec.student_no), date:str(rec.date), belt:str(rec.belt) };
+    if(collection === "memos") return { id:rec.id, student_no:str(rec.student_no), date:str(rec.date), text:str(rec.text) };
+    if(collection === "health") return { id:rec.id, student_no:str(rec.student_no), date:str(rec.date), h:str(rec.h), w:str(rec.w), jump:str(rec.jump), kick:str(rec.kick), flex:str(rec.flex) };
+    if(collection === "notices") return { id:rec.id, date:str(rec.date), title:str(rec.title), body:str(rec.body), by:str(rec.by) };
+    if(collection === "events") return { id:rec.id, date:str(rec.date), title:str(rec.title), type:str(rec.type) };
+    return null;
   },
-  isMiniApp(){ return typeof window.initialData !== "undefined"; },
-  async pull(silent){
-    const url = SYNC.getUrl();
-    if(!SYNC.isMiniApp() && !url){ SYNC.setBadge("", "☁️ 로컬"); return false; }
-    if(SYNC.isMiniApp() && window.initialData && !window.initialData.configured && !url){ SYNC.setBadge("", "☁️ 로컬"); return false; }
+  makeRecord(raw, m, deleted){
+    const rec = { id: raw.id, created_at: m.created_at || SYNC.now(), updated_at: m.updated_at || SYNC.now(), deleted: !!deleted, source_app: SYNC.sourceApp() };
+    Object.keys(raw).forEach(function(k){
+      if(k === "id" || k === "created_at" || k === "updated_at" || k === "deleted" || k === "source_app") return;
+      if(SYNC.isSensitiveKey(k)) return;
+      rec[k] = SYNC.sanitize(raw[k]);
+    });
+    return rec;
+  },
+  collectOps(){
+    const meta = LS.rawGet(SYNC_CFG.metaKey, {}) || {};
+    const out = [];
+    const seen = {};
+    const now = SYNC.now();
+    let changed = false;
+    SYNC.rawCollections().forEach(function(item){
+      const raw = item.record;
+      const key = "kxt.v1." + item.collection + "|" + raw.id;
+      seen[key] = 1;
+      const sig = JSON.stringify(raw);
+      let m = meta[key];
+      if(!m){ m = meta[key] = { created_at: now, updated_at: now, deleted: false, sig: null }; changed = true; }
+      if(m.sig !== sig || m.deleted){
+        m.sig = sig; m.deleted = false; m.updated_at = now; changed = true;
+        const rec = SYNC.makeRecord(raw, m, false);
+        m.last = rec;
+        out.push({ key: key, value: rec, updated_at: rec.updated_at, collection: item.collection });
+      }
+    });
+    Object.keys(meta).forEach(function(key){
+      if(seen[key]) return;
+      const m = meta[key];
+      if(m.deleted) return;
+      m.deleted = true; m.updated_at = now; m.sig = null; changed = true;
+      const tomb = SYNC.makeRecord(m.last || { id: key.split("|")[1] || key }, m, true);
+      m.last = tomb;
+      out.push({ key: key, value: tomb, updated_at: now, collection: key.slice(7).split("|")[0] });
+    });
+    if(changed) LS.rawSet(SYNC_CFG.metaKey, meta);
+    return out;
+  },
+  /* ── offline_queue: 실패 시 localStorage 적재, updated_at 순 재시도 ── */
+  getQueue(){ const q = LS.rawGet(SYNC_CFG.queueKey, []); return Array.isArray(q) ? q : []; },
+  saveQueue(q){ LS.rawSet(SYNC_CFG.queueKey, q); SYNC.updatePendingBadge(); },
+  enqueueOps(ops){
+    if(!ops || !ops.length) return SYNC.getQueue().length;
+    const map = {};
+    SYNC.getQueue().forEach(function(op){ map[op.key] = op; });
+    ops.forEach(function(op){
+      const prev = map[op.key];
+      if(!prev || SYNC.cmp(prev.updated_at, op.updated_at) <= 0) map[op.key] = op;
+    });
+    const merged = Object.keys(map).map(function(k){ return map[k]; }).sort(function(a,b){ return SYNC.cmp(a.updated_at, b.updated_at); });
+    SYNC.saveQueue(merged);
+    return merged.length;
+  },
+  enqueue(){
+    if(SYNC.applying) return;
+    clearTimeout(SYNC.timer);
+    SYNC.timer = setTimeout(function(){ SYNC.syncNow(); }, 350);
+  },
+  updatePendingBadge(){
+    const n = SYNC.getQueue().length;
+    if(!SYNC.getPin()){ SYNC.setBadge("", "☁️ PIN 입력"); return; }
+    if(n) SYNC.setBadge("err", "⚠️ 오프라인 " + n);
+    else SYNC.setBadge("", "☁️ 대기");
+  },
+  async syncNow(){
+    if(!SYNC.getUrl()) return false;
+    const ops = SYNC.collectOps();
+    if(ops.length) SYNC.enqueueOps(ops);
+    if(!SYNC.getPin()){ SYNC.updatePendingBadge(); return false; }
+    if(!SYNC.getQueue().length) return true;
+    return await SYNC.flush();
+  },
+  async flush(silent){
+    if(SYNC.pushing) return false;
+    const q = SYNC.getQueue();
+    if(!q.length) return true;
+    if(!SYNC.getUrl()){ SYNC.setBadge("err", "☁️ 미설정"); return false; }
+    if(!SYNC.getPin()){ SYNC.updatePendingBadge(); return false; }
+    SYNC.pushing = true;
+    const sent = q.slice().sort(function(a,b){ return SYNC.cmp(a.updated_at, b.updated_at); });
+    const updates = {}; const removes = [];
+    sent.forEach(function(op){
+      if(op.value === null) removes.push(op.key);
+      else updates[op.key] = SYNC.sanitize(op.value);
+    });
     SYNC.setBadge("busy", "⏳ 동기화");
     try {
-      let data;
-      if(SYNC.isMiniApp()){
-        const q = "pin=" + encodeURIComponent(SYNC.getPin()) + (url ? "&url=" + encodeURIComponent(url) : "");
-        const res = await fetch("api/sync?" + q);
-        data = await res.json();
-      } else {
-        const sep = url.indexOf("?") >= 0 ? "&" : "?";
-        const res = await fetch(url + sep + "pin=" + encodeURIComponent(SYNC.getPin()));
-        data = await res.json();
-      }
-      if(!data.ok) throw new Error(data.error || "sync_failed");
-      const remoteKeys = Object.keys(data.state || {});
-      if(remoteKeys.length === 0){
-        const local = SYNC.collectLocalState();
-        if(Object.keys(local).length > 0){
-          await SYNC.pushRaw(local, []);
-        }
-      } else {
-        SYNC.applyRemoteState(data.state);
-        if(typeof renderScreen === "function") renderScreen();
-      }
-      SYNC.setBadge("ok", "🟢 동기화");
+      const data = await SYNC.pushRaw(updates, removes);
+      const sentAt = {};
+      sent.forEach(function(op){ sentAt[op.key] = op.updated_at; });
+      const remain = SYNC.getQueue().filter(function(op){
+        return !(Object.prototype.hasOwnProperty.call(sentAt, op.key) && SYNC.cmp(op.updated_at, sentAt[op.key]) <= 0);
+      });
+      SYNC.saveQueue(remain);
+      if(data && data.state) SYNC.applyRemoteV1(data.state);
+      SYNC.lastError = null;
+      if(remain.length){ SYNC.setBadge("busy", "⏳ 재시도 " + remain.length); SYNC.scheduleRetry(800); }
+      else SYNC.setBadge("ok", "🟢 동기화");
       if(!silent && typeof toast === "function") toast("클라우드와 동기화했습니다");
       return true;
     } catch(err){
-      SYNC.setBadge("err", "⚠️ 오프라인");
-      if(!silent && typeof toast === "function") toast("동기화 오류: " + err.message);
+      SYNC.lastError = err;
+      SYNC.updatePendingBadge();
+      if(!silent && typeof toast === "function") toast("오프라인 저장됨 · 재연결 시 자동 동기화");
+      SYNC.scheduleRetry(12000);
       return false;
+    } finally {
+      SYNC.pushing = false;
     }
   },
-  enqueue(k, v, isDel){
-    if(!SYNC.isMiniApp() && !SYNC.getUrl()) return;
-    if(isDel){ delete SYNC.queue[k]; SYNC.removes[k] = true; }
-    else { delete SYNC.removes[k]; SYNC.queue[k] = v; }
-    clearTimeout(SYNC.timer);
-    SYNC.timer = setTimeout(function(){ SYNC.flush(); }, 350);
+  scheduleRetry(ms){
+    clearTimeout(SYNC.retryTimer);
+    SYNC.retryTimer = setTimeout(function(){
+      if(SYNC.getQueue().length) SYNC.flush(true);
+    }, ms);
   },
   async pushRaw(updates, removes){
     const url = SYNC.getUrl();
-    if(!SYNC.isMiniApp() && !url) return false;
-    SYNC.setBadge("busy", "⏳ 저장중");
     let data;
     if(SYNC.isMiniApp()){
       const res = await fetch("api/sync", {
@@ -653,24 +795,195 @@ const SYNC = {
       const res = await fetch(url, {
         method: "POST",
         headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify({ pin: SYNC.getPin(), updates: updates, removes: removes })
+        body: JSON.stringify({ pin: SYNC.getPin(), action: "save", updates: updates, removes: removes })
       });
       data = await res.json();
     }
     if(!data.ok) throw new Error(data.error || "save_failed");
-    SYNC.setBadge("ok", "🟢 동기화");
-    return true;
+    return data;
   },
-  async flush(){
-    const updates = SYNC.queue;
-    const removes = Object.keys(SYNC.removes);
-    if(Object.keys(updates).length === 0 && removes.length === 0) return;
-    SYNC.queue = {}; SYNC.removes = {};
+  async pull(silent){
+    const url = SYNC.getUrl();
+    if(!url){ SYNC.setBadge("", "☁️ 미설정"); return false; }
+    if(!SYNC.getPin()){ SYNC.updatePendingBadge(); if(!silent && typeof toast === "function") toast("☁️ 버튼을 눌러 접속 PIN을 입력하세요"); return false; }
+    SYNC.setBadge("busy", "⏳ 동기화");
     try {
-      await SYNC.pushRaw(updates, removes);
+      let data;
+      if(SYNC.isMiniApp()){
+        const q = "pin=" + encodeURIComponent(SYNC.getPin()) + "&url=" + encodeURIComponent(url);
+        const res = await fetch("api/sync?" + q);
+        data = await res.json();
+      } else {
+        const sep = url.indexOf("?") >= 0 ? "&" : "?";
+        const res = await fetch(url + sep + "action=load&pin=" + encodeURIComponent(SYNC.getPin()));
+        data = await res.json();
+      }
+      if(!data.ok) throw new Error(data.error || "sync_failed");
+      const state = data.state || {};
+      SYNC.applyRemoteV1(state);
+      if(typeof renderScreen === "function") renderScreen();
+      const localOps = SYNC.collectOps();
+      if(localOps.length) SYNC.enqueueOps(localOps);
+      if(SYNC.getQueue().length){
+        await SYNC.flush(true);
+      } else {
+        SYNC.setBadge("ok", "🟢 동기화");
+      }
+      if(!silent && typeof toast === "function") toast("클라우드와 동기화했습니다");
+      return true;
     } catch(err){
-      SYNC.setBadge("err", "⚠️ 저장실패");
+      SYNC.lastError = err;
+      SYNC.updatePendingBadge();
+      if(!silent && typeof toast === "function") toast("동기화 오류: " + err.message);
+      if(SYNC.getQueue().length) SYNC.scheduleRetry(12000);
+      return false;
     }
+  },
+  applyRemoteV1(state){
+    if(!state || typeof state !== "object") return false;
+    const meta = LS.rawGet(SYNC_CFG.metaKey, {}) || {};
+    const remotes = [];
+    Object.keys(state).forEach(function(key){
+      if(key.indexOf("kxt.v1.") !== 0) return;
+      const rec = state[key];
+      if(!rec || typeof rec !== "object" || !rec.id) return;
+      const collection = key.slice(7).split("|")[0];
+      remotes.push({ key: key, collection: collection, rec: rec });
+    });
+    if(!remotes.length) return false;
+    const winners = [];
+    remotes.forEach(function(item){
+      const m = meta[item.key];
+      if(!m || SYNC.cmp(item.rec.updated_at || "", m.updated_at || "") > 0) winners.push(item);
+    });
+    if(!winners.length) return false;
+    SYNC.applying = true;
+    try {
+      const byCol = {};
+      winners.forEach(function(it){ (byCol[it.collection] = byCol[it.collection] || []).push(it.rec); });
+      /* classes */
+      if(byCol.classes){
+        const st = settings();
+        byCol.classes.forEach(function(rec){
+          if(rec.deleted) return;
+          const cid = rec.class_id; if(!CLS_BY_ID[cid]) return;
+          if(Number(rec.fee)) st.fees[cid] = Number(rec.fee); else delete st.fees[cid];
+          st.times[cid] = { days: rec.days || "", time: rec.time || "" };
+        });
+        saveSettings(st);
+      }
+      /* students */
+      if(byCol.students){
+        byCol.students.forEach(function(rec){
+          const s = BY_NO[rec.no]; if(!s) return;
+          if(rec.deleted || !rec.belt){ LS.del("kxt.belt."+rec.no); }
+          else LS.set("kxt.belt."+rec.no, rec.belt);
+        });
+      }
+      /* payments */
+      if(byCol.payments){
+        byCol.payments.forEach(function(rec){
+          if(rec.deleted){ LS.del("kxt.fee."+rec.student_no); return; }
+          LS.set("kxt.fee."+rec.student_no, { pd: rec.due_date || null, status: rec.status_override || null, note: rec.note || "" });
+        });
+      }
+      /* attendance */
+      if(byCol.attendance){
+        byCol.attendance.forEach(function(rec){
+          const cls = rec.class_id, date = rec.date, no = rec.student_no;
+          if(!CLS_BY_ID[cls] || !BY_NO[no]) return;
+          const cur = attList(cls, date);
+          const i = cur.indexOf(no);
+          if(rec.deleted || rec.present === false){ if(i >= 0) cur.splice(i, 1); }
+          else if(i < 0) cur.push(no);
+          setAtt(cls, date, cur);
+        });
+      }
+      /* promotions */
+      if(byCol.promotions){
+        const touched = {};
+        byCol.promotions.forEach(function(rec){
+          const no = rec.student_no; if(!BY_NO[no]) return;
+          const arr = touched[no] || (touched[no] = promos(no).slice());
+          const idx = arr.findIndex(function(h){ return (h.date||"") === (rec.date||"") && (h.belt||"") === (rec.belt||""); });
+          if(rec.deleted){ if(idx >= 0) arr.splice(idx, 1); }
+          else if(idx < 0) arr.push({ date: rec.date||"", belt: rec.belt||"" });
+        });
+        Object.keys(touched).forEach(function(no){
+          const arr = touched[no].sort(function(a,b){ return SYNC.cmp(a.date, b.date) || SYNC.cmp(a.belt, b.belt); });
+          if(arr.length) LS.set("kxt.promo."+no, arr); else LS.del("kxt.promo."+no);
+        });
+      }
+      /* memos */
+      if(byCol.memos){
+        const touched = {};
+        byCol.memos.forEach(function(rec){
+          const no = rec.student_no; if(!BY_NO[no]) return;
+          const arr = touched[no] || (touched[no] = notesOf(no).slice());
+          const idx = arr.findIndex(function(m){ return (m.date||"") === (rec.date||"") && (m.text||"") === (rec.text||""); });
+          if(rec.deleted){ if(idx >= 0) arr.splice(idx, 1); }
+          else if(idx < 0) arr.push({ date: rec.date||"", text: rec.text||"" });
+        });
+        Object.keys(touched).forEach(function(no){
+          const arr = touched[no].sort(function(a,b){ return SYNC.cmp(a.date, b.date) || SYNC.cmp(SYNC.hash(a.text), SYNC.hash(b.text)); });
+          if(arr.length) LS.set("kxt.note."+no, arr); else LS.del("kxt.note."+no);
+        });
+      }
+      /* health */
+      if(byCol.health){
+        const touched = {};
+        byCol.health.forEach(function(rec){
+          const no = rec.student_no; if(!BY_NO[no]) return;
+          const arr = touched[no] || (touched[no] = healthOf(no).slice());
+          const idx = arr.findIndex(function(r){ return (r.date||"") === (rec.date||""); });
+          if(rec.deleted){ if(idx >= 0) arr.splice(idx, 1); }
+          else {
+            const r = { date: rec.date||"", h: rec.h||"", w: rec.w||"", jump: rec.jump||"", kick: rec.kick||"", flex: rec.flex||"" };
+            if(idx >= 0) arr[idx] = r; else arr.push(r);
+          }
+        });
+        Object.keys(touched).forEach(function(no){
+          const arr = touched[no].sort(function(a,b){ return SYNC.cmp(a.date, b.date); });
+          if(arr.length) LS.set("kxt.health."+no, arr); else LS.del("kxt.health."+no);
+        });
+      }
+      /* notices */
+      if(byCol.notices){
+        byCol.notices.forEach(function(rec){
+          const id = String(rec.id||"").replace(/^notice:/, "");
+          if(!id) return;
+          if(rec.deleted) LS.del("kxt.notice."+id);
+          else LS.set("kxt.notice."+id, { id:id, date:rec.date||"", title:rec.title||"", body:rec.body||"", by:rec.by||"" });
+        });
+      }
+      /* events */
+      if(byCol.events){
+        byCol.events.forEach(function(rec){
+          const id = String(rec.id||"").replace(/^event:/, "");
+          if(!id) return;
+          if(rec.deleted) LS.del("kxt.event."+id);
+          else LS.set("kxt.event."+id, { id:id, date:rec.date||"", title:rec.title||"", type:rec.type||"" });
+        });
+      }
+    } finally {
+      SYNC.applying = false;
+    }
+    /* merge meta: winners replace local timestamps; remote-only tombstones remembered */
+    remotes.forEach(function(item){
+      const m = meta[item.key];
+      if(!m || SYNC.cmp(item.rec.updated_at || "", m.updated_at || "") > 0){
+        const raw = item.rec.deleted ? null : SYNC.toRaw(item.collection, item.rec);
+        meta[item.key] = {
+          created_at: item.rec.created_at || SYNC.now(),
+          updated_at: item.rec.updated_at || SYNC.now(),
+          deleted: !!item.rec.deleted,
+          sig: raw ? JSON.stringify(raw) : null,
+          last: item.rec
+        };
+      }
+    });
+    LS.rawSet(SYNC_CFG.metaKey, meta);
+    return true;
   }
 };
 
@@ -835,6 +1148,7 @@ const UI = {
   role: (function(){ try { return sessionStorage.getItem("kxt.role") || "ceo"; } catch(e){ return "ceo"; } })(),
   attMode: "batch",
   attCls: "junior",
+  kioskCls: "all",
   attDate: (function(){ const t=todayISO(); return (t.slice(0,7)==="2026-12") ? t : "2026-12-14"; })(),
   feeFilter: "all",
   feeQuery: "",
@@ -996,8 +1310,15 @@ function renderAttend(){
       }).join("")+'</div>'+
     '</div>';
 
+  const kioskCls = UI.kioskCls || "all";
+  const kioskRoster = kioskCls === "all" ? STUDENTS : ofClass(kioskCls);
+  const kioskList = kioskRoster.filter(function(s){ return attHas(s.cls, date, s.no); });
+  const kioskTabs = [{id:"all", tab:"전체"}].concat(CLASSES.map(function(c){ return {id:c.id, tab:c.tab || c.name}; }));
   const kiosk = ''+
     '<div class="card tight kiosk">'+
+      '<div class="chips kiosk-tabs" id="kioskTabs" role="tablist" aria-label="반 선택">'+kioskTabs.map(function(t){
+        return '<button type="button" role="tab" class="chip" data-kioskcls="'+t.id+'" aria-pressed="'+(t.id===kioskCls)+'">'+esc(t.tab)+'<span class="cnt">'+(t.id==="all"?STUDENTS.length:ofClass(t.id).length)+'</span></button>';
+      }).join("")+'</div>'+
       '<div class="disp"><div class="dnum" id="kDisp">'+esc(kioskBuf||"—")+'</div><div class="dlbl">수련생 고유번호 3자리</div></div>'+
       '<div class="pad">'+
         [1,2,3,4,5,6,7,8,9].map(function(n){ return '<button type="button" data-k="'+n+'">'+n+'</button>'; }).join("")+
@@ -1010,21 +1331,21 @@ function renderAttend(){
         '<span class="tiny muted">또는 이름을 눌러 출석</span>'+
         '<button class="btn sm" data-namegrid="'+(UI.nameGrid?"0":"1")+'">'+(UI.nameGrid?"이름 숨기기":"이름으로 찾기")+'</button>'+
       '</div>'+
-      (UI.nameGrid ? '<div class="namegrid">'+roster.map(function(s){
+      (UI.nameGrid ? '<div class="namegrid">'+kioskRoster.map(function(s){
         return '<button type="button" data-kioskno="'+s.no+'">'+esc(s.name)+'<small>'+s.no+' · '+(beltOf(s)||"미기재")+'</small></button>';
       }).join("")+'</div>' : '')+
       '<div class="tiny muted" style="margin-top:12px;text-align:left">키오스크는 수련생이 직접 번호를 눌러 출석하는 화면입니다. 카메라·QR은 쓰지 않고 번호와 이름 터치만 사용합니다.</div>'+
     '</div>'+
-    '<div class="card tight"><div class="card-h"><h3>오늘 출석 명단</h3><span class="meta">'+on+'명</span></div>'+
-      (on ? '<div style="display:flex;flex-wrap:wrap;gap:6px">'+list.map(function(no){
-        const s=BY_NO[no]; return s ? '<span class="chip" style="padding:5px 10px;font-size:11.5px">'+esc(s.name)+'</span>' : '';
+    '<div class="card tight"><div class="card-h"><h3>오늘 출석 명단</h3><span class="meta">'+kioskList.length+'명</span></div>'+
+      (kioskList.length ? '<div style="display:flex;flex-wrap:wrap;gap:6px">'+kioskList.map(function(s){
+        return '<span class="chip" style="padding:5px 10px;font-size:11.5px">'+esc(s.name)+'</span>';
       }).join("")+'</div>' : '<div class="empty" style="padding:10px 0"><b>아직 출석한 수련생이 없습니다</b>번호를 누르면 바로 기록됩니다.</div>')+
     '</div>';
 
   return ''+
   '<div class="sec-head"><div><span class="eyebrow">Attendance</span><h2>출결 관리</h2></div><span class="tiny muted">'+esc(DOJANG.sheet)+'</span></div>'+
   '<div class="seg" id="attSeg"><button type="button" data-attmode="batch" aria-pressed="'+(UI.attMode==="batch")+'">반별 일괄 체크</button><button type="button" data-attmode="kiosk" aria-pressed="'+(UI.attMode==="kiosk")+'">키오스크 자율 출석</button></div>'+
-  '<div class="chips">'+clsChips+'</div>'+
+  (UI.attMode==="batch" ? '<div class="chips">'+clsChips+'</div>' : '')+
   '<div class="datebar"><button type="button" data-attday="-1">‹</button><div class="dval"><b>'+dLabel+'</b><span>'+esc(dSub)+'</span></div><button type="button" data-attday="1">›</button></div>'+
   '<div class="att-cols">'+(UI.attMode==="batch" ? batch : kiosk)+'</div>';
 }
@@ -1582,6 +1903,7 @@ document.addEventListener("click", function(e){
     renderScreen(); return;
   }
   if((n = hit("[data-attcls]"))){ UI.attCls = n.getAttribute("data-attcls"); kioskBuf=""; UI.kioskMsg=null; renderScreen(); return; }
+  if((n = hit("[data-kioskcls]"))){ UI.kioskCls = n.getAttribute("data-kioskcls"); kioskBuf=""; UI.kioskMsg=null; renderScreen(); return; }
   if((n = hit("[data-attday]"))){ UI.attDate = addDays(UI.attDate, Number(n.getAttribute("data-attday"))); UI.kioskMsg=null; renderScreen(); return; }
   if((n = hit("[data-atttoggle]"))){
     const no = n.getAttribute("data-atttoggle");
@@ -1715,6 +2037,9 @@ function kioskCheck(no){
     if(box){ box.className = "kiosk-msg on " + cls; box.textContent = text; }
   }
   if(!s){ msg("err", "번호 " + (no||"") + " 에 해당하는 수련생이 없습니다"); kioskBuf=""; const d=document.getElementById("kDisp"); if(d) d.textContent="—"; return; }
+  if(UI.kioskCls && UI.kioskCls !== "all" && s.cls !== UI.kioskCls){
+    msg("err", s.name + " 님은 " + clsName(UI.kioskCls) + " 수련생이 아닙니다"); kioskBuf=""; const d0=document.getElementById("kDisp"); if(d0) d0.textContent="—"; return;
+  }
   const date = UI.attDate;
   if(attHas(s.cls, date, s.no)){
     msg("err", s.name + " 님은 이미 " + date.slice(5) + " 출석으로 기록되어 있습니다");
@@ -1749,21 +2074,27 @@ window.addEventListener("resize", function(){ clearTimeout(window.__wr); window.
       const curPin = SYNC.getPin();
       openSheet(
         '<h3>☁️ 웹·모바일 실시간 동기화</h3>' +
-        '<p class="sm">Google 시트(Apps Script) 웹 앱 URL과 4자리 PIN을 입력하면 PC 웹과 폰이 같은 도장 DB를 실시간으로 공유합니다.</p>' +
+        '<p class="sm">Google 시트(KXT_World_DB) 서버 주소가 기본으로 들어 있어 접속 PIN만 입력하면 바로 동기화됩니다. 계정 이양 등으로 서버를 바꿀 때는 위 URL을 새 주소로 교체하세요.</p>' +
         '<div class="field"><label>Apps Script 웹 앱 URL (/exec)</label><input id="shSyncUrl" type="url" placeholder="https://script.google.com/macros/s/.../exec" value="' + esc(curUrl) + '"></div>' +
-        '<div class="field"><label>접속 PIN (기본 3322)</label><input id="shSyncPin" type="password" inputmode="numeric" maxlength="8" value="' + esc(curPin) + '"></div>' +
+        '<div class="field"><label>접속 PIN</label><input id="shSyncPin" type="password" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="PIN 입력" value="' + esc(curPin) + '"></div>' +
+        '<div class="tiny muted" style="margin-top:6px" id="shSyncQueue"></div>' +
         '<div class="row-btns" style="margin-top:12px">' +
           '<button type="button" class="btn solid" id="shSyncSave">연결 · 동기화</button>' +
           '<button type="button" class="btn" id="shSyncPull">새로고침</button>' +
           '<a class="btn" href="' + SYNC_CFG.sheetUrl + '" target="_blank" rel="noopener" style="text-decoration:none;text-align:center">시트 열기</a>' +
         '</div>'
       );
+      const qEl = document.getElementById("shSyncQueue");
+      if(qEl) qEl.textContent = "동기화 대기 " + SYNC.getQueue().length + "건 · 공통 규격 v1";
       document.getElementById("shSyncSave").addEventListener("click", async function(){
         const u = document.getElementById("shSyncUrl").value.trim();
-        const p = document.getElementById("shSyncPin").value.trim() || "3322";
-        try { localStorage.setItem("kxt.sync.url", u); localStorage.setItem("kxt.sync.pin", p); } catch(e){}
+        const p = document.getElementById("shSyncPin").value.trim();
+        if(!p){ toast("접속 PIN을 입력하세요"); return; }
+        try { localStorage.setItem("kxt.sync.url", u || SYNC_CFG.defaultUrl); localStorage.setItem("kxt.sync.pin", p); } catch(e){}
         closeSheet();
-        await SYNC.pull(false);
+        const ok = await SYNC.pull(false);
+        if(!ok) return;
+        await SYNC.syncNow();
       });
       document.getElementById("shSyncPull").addEventListener("click", async function(){
         closeSheet();
@@ -1772,10 +2103,20 @@ window.addEventListener("resize", function(){ clearTimeout(window.__wr); window.
     });
   }
   document.addEventListener("visibilitychange", function(){
-    if(document.visibilityState === "visible" && SYNC.getUrl()) SYNC.pull(true);
+    if(document.visibilityState === "visible" && SYNC.getUrl() && SYNC.hasPin()){
+      if(SYNC.getQueue().length) SYNC.flush(true); else SYNC.pull(true);
+    }
   });
+  window.addEventListener("online", function(){
+    if(!SYNC.hasPin()) { SYNC.updatePendingBadge(); return; }
+    if(SYNC.getQueue().length) SYNC.flush(true); else if(SYNC.getUrl()) SYNC.pull(true);
+  });
+  window.addEventListener("offline", function(){ SYNC.updatePendingBadge(); });
+  setInterval(function(){ if(SYNC.getQueue().length && SYNC.hasPin() && navigator.onLine !== false) SYNC.flush(true); }, 20000);
   renderScreen();
-  if(SYNC.getUrl()) SYNC.pull(true);
+  if(SYNC.getUrl() && SYNC.hasPin()) SYNC.pull(true);
+  else if(SYNC.getUrl()) SYNC.setBadge("", "☁️ PIN 입력");
+  else SYNC.setBadge("", "☁️ 미설정");
 })();
 </script>
 </body>
