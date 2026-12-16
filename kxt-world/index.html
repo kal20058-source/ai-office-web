@@ -3145,6 +3145,21 @@ function rosterCsvRead(text){
       if(normalizeName(exist.name) === normalizeName(name)){
         r.action = "update";
         if(!isActive(exist)) r.notes.push("퇴원 번호 재사용");
+        /* 실제로 달라진 항목만 반영 — 그대로 다시 올린 파일은 그대로 둔다 */
+        const p0 = profileOf(exist);
+        const diffs = [];
+        if(map.name !== undefined && normalizeName(name) !== normalizeName(p0.name)) diffs.push("이름");
+        if(map.name_en !== undefined && String(r.name_en || "") !== String(p0.name_en || "")) diffs.push("영문명");
+        if(cls && cls !== p0.cls) diffs.push("반");
+        if(r.belt && r.belt !== (p0.belt || "")) diffs.push("띠");
+        if(r.joined && r.joined !== (p0.joined || "")) diffs.push("입회일");
+        if(r.fee_start && r.fee_start !== (p0.fee_start || "")) diffs.push("수강료 시작");
+        if(r.fee_end && r.fee_end !== (p0.fee_end || "")) diffs.push("수강료 만료");
+        if(r.fee_amount !== "" && Number(r.fee_amount) !== Number(p0.fee_amount === "" || p0.fee_amount == null ? 0 : p0.fee_amount)) diffs.push("수강료 금액");
+        if(r.active !== null && r.active !== (p0.active ? 1 : 0)) diffs.push("상태");
+        r.diffs = diffs;
+        if(!diffs.length && !bad){ r.action = "same"; }
+        else if(diffs.length) r.notes.push("변경: " + diffs.join(", "));
       } else {
         r.action = "conflict";
         r.notes.push("번호 충돌: 기존 " + exist.name + " (" + (isActive(exist) ? "재원" : "퇴원") + ")");
@@ -3168,14 +3183,15 @@ function renderCsvRosterPreview(){
   if(!box) return;
   const st = CSV_IMPORT.roster;
   if(!st){ box.innerHTML = ""; return; }
-  const okRows = st.rows.filter(function(r){ return r.status !== "err"; });
+  const okRows = st.rows.filter(function(r){ return r.status !== "err" && r.action !== "same"; });
   const fresh = okRows.filter(function(r){ return r.action === "new"; }).length;
   const upd = okRows.filter(function(r){ return r.action === "update"; }).length;
-  const err = st.rows.length - okRows.length;
-  box.innerHTML = '<div class="csv-sum"><span>전체 ' + st.rows.length + '</span><span>신규 ' + fresh + '</span><span>갱신 ' + upd + '</span><span>제외 ' + err + '</span></div>' +
+  const same = st.rows.filter(function(r){ return r.action === "same"; }).length;
+  const err = st.rows.length - okRows.length - same;
+  box.innerHTML = '<div class="csv-sum"><span>전체 ' + st.rows.length + '</span><span>신규 ' + fresh + '</span><span>갱신 ' + upd + '</span>' + (same ? '<span>동일 ' + same + '</span>' : '') + '<span>제외 ' + err + '</span></div>' +
     '<div class="csv-wrap"><table class="csv-tbl"><thead><tr><th>행</th><th>구분</th><th>번호</th><th>이름</th><th>반</th><th>띠</th><th>입회일</th><th>만료일</th><th>금액</th><th>비고</th></tr></thead><tbody>' +
     st.rows.map(function(r){
-      const lbl = r.status === "err" ? "제외" : (r.action === "update" ? "갱신" : "신규");
+      const lbl = r.status === "err" ? "제외" : (r.action === "same" ? "동일" : (r.action === "update" ? "갱신" : "신규"));
       return '<tr class="' + (r.status === "err" ? "bad" : (r.status === "warn" ? "warn" : "")) + '">' +
         '<td>' + r.line + '</td><td>' + lbl + '</td><td>' + esc(r.no) + '</td><td>' + esc(r.name) + '</td>' +
         '<td>' + esc(r.cls ? clsName(r.cls) : (r.clsRaw || "—")) + '</td><td>' + esc(r.belt || r.beltRaw || "—") + '</td>' +
@@ -3192,8 +3208,9 @@ function applyRosterCsv(){
   const reg = regAll();
   const now = new Date().toISOString();
   const by = UI.role === "coach" ? "사범" : "대표";
-  let nNew = 0, nUpd = 0, nSkip = 0;
+  let nNew = 0, nUpd = 0, nSkip = 0, nSame = 0;
   st.rows.forEach(function(r){
+    if(r.action === "same"){ nSame++; return; }
     if(r.status === "err"){ nSkip++; return; }
     const exist = BY_NO[r.no] || null;
     const oldP = exist ? profileOf(exist) : null;
@@ -3240,7 +3257,7 @@ function applyRosterCsv(){
   LS.set(PROFILE_KEY, reg);
   CSV_IMPORT.roster = null;
   renderScreen();
-  toast("명단 가져오기 완료 · 신규 " + nNew + " · 갱신 " + nUpd + (nSkip ? " · 제외 " + nSkip : ""));
+  toast("명단 가져오기 완료 · 신규 " + nNew + " · 갱신 " + nUpd + (nSame ? " · 동일 " + nSame : "") + (nSkip ? " · 제외 " + nSkip : ""));
   if(SYNC.hasPin()){ try { SYNC.syncNow(); } catch(e){} }
 }
 
@@ -3311,6 +3328,7 @@ function applyAttCsv(){
   let n = 0, skip = 0;
   st.rows.forEach(function(r){
     if(r.status_ === "err" || !r.s || !r.date){ skip++; return; }
+    if(attStatus(r.s.cls, r.date, r.s.no) === r.status && (r.time ? (attTime(r.s.cls, r.date, r.s.no) === r.time) : true)){ skip++; return; }
     markAtt(r.s.cls, r.date, r.s.no, r.status);
     if(r.time && (r.status === "present" || r.status === "late")) setAttTime(r.s.cls, r.date, r.s.no, r.time);
     n++;
