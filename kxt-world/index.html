@@ -22,14 +22,29 @@
       if (y < x) break;
     }
     if (!higher) return;
+    /* 폰 미니앱에서는 화면 이동(location.replace)이 동작하지 않는다 → 앱 안에서 프레임으로 띄운다(runtime 처리). */
+    var inMini = (typeof window.initialData !== "undefined") || window.__KXT_FRAME__ === true;
+    if (inMini) return;
     var mark = String(b.version) + "|" + String(b.hash || "");
-    var lastMark = "", lastAt = 0;
+    var lastMark = "", lastAt = 0, tried = "", okMark = "";
     try { lastMark = sessionStorage.getItem("kxt.boot.mark") || ""; } catch (e) {}
     try { lastAt = parseInt(sessionStorage.getItem("kxt.boot.at") || "0", 10) || 0; } catch (e) {}
+    try { tried = sessionStorage.getItem("kxt.boot.try") || ""; } catch (e) {}
+    try { okMark = sessionStorage.getItem("kxt.boot.ok") || ""; } catch (e) {}
     if (lastMark === mark && (Date.now() - lastAt) < 2000) return;
+    /* 지난번에 같은 버전으로 넘겼는데 새 화면이 뜨지 않았다면(ok 표시 없음)
+       한 번은 건너뛰고 기존 버전으로 실행한다 — 하얀 화면 반복 방지 */
+    if (tried === mark && okMark !== mark) {
+      try {
+        sessionStorage.setItem("kxt.boot.failed", mark);
+        sessionStorage.removeItem("kxt.boot.try");
+      } catch (e) {}
+      return;
+    }
     try {
       sessionStorage.setItem("kxt.boot.mark", mark);
       sessionStorage.setItem("kxt.boot.at", String(Date.now()));
+      sessionStorage.setItem("kxt.boot.try", mark);
     } catch (e) {}
     /* 새 화면을 blob 문서로 띄운다(같은 origin·같은 localStorage 유지).
        document.write 처럼 전역 선언이 충돌하지 않는다. */
@@ -723,7 +738,7 @@ const SYNC = {
   now(){ return new Date().toISOString(); },
   cmp(a, b){ a = String(a == null ? "" : a); b = String(b == null ? "" : b); return a < b ? -1 : a > b ? 1 : 0; },
   hash(str){ let h = 5381; const s = String(str == null ? "" : str); for(let i=0;i<s.length;i++){ h = ((h << 5) + h + s.charCodeAt(i)) | 0; } return (h >>> 0).toString(36); },
-  isMiniApp(){ return typeof window.initialData !== "undefined"; },
+  isMiniApp(){ return typeof window.initialData !== "undefined" || window.__KXT_FRAME__ === true; },
   getUrl(){ try { return localStorage.getItem("kxt.sync.url") || SYNC_CFG.defaultUrl; } catch(e){ return SYNC_CFG.defaultUrl; } },
   getPin(){ try { return localStorage.getItem("kxt.sync.pin") || ""; } catch(e){ return ""; } },
   hasPin(){ return !!SYNC.getPin(); },
@@ -4005,9 +4020,13 @@ async function checkRemoteUi(auto){
     if(c > 0){
       REMOTE_UI.state = "new";
       updateVerBadge();
-      const full = await fetchUiBundle(url, false);
-      if(full && full.ok && full.html){ applyUiBundle(full); }
-      else { REMOTE_UI.state = "new"; }
+      if(applied && applied.version === REMOTE_UI.version && applied.hash === REMOTE_UI.hash){
+        REMOTE_UI.state = "updated";
+      } else {
+        const full = await fetchUiBundle(url, false);
+        if(full && full.ok && full.html){ applyUiBundle(full); }
+        else { REMOTE_UI.state = "new"; }
+      }
     } else if(c === 0 && wantHashSwap){
       const full = await fetchUiBundle(url, false);
       if(full && full.ok && full.html){ applyUiBundle(full); }
@@ -4034,9 +4053,10 @@ function applyUiBundle(data, manual){
     if(prev && prev.version === mark.version && prev.hash === mark.hash && !manual) return false;
     LS.rawSet("kxt.bundle", { version: mark.version, hash: mark.hash, html: html, at: mark.at });
     LS.rawSet("kxt.remote.applied", mark);
-    try { sessionStorage.setItem("kxt.boot.notice", mark.version); } catch(e){}
     REMOTE_UI.state = "updated";
     updateVerBadge();
+    if(SYNC.isMiniApp()) return applyInFrame(html, mark.version);
+    try { sessionStorage.setItem("kxt.boot.notice", mark.version); } catch(e){}
     /* 세션당 1회만 다시 열린다 — 로더가 실패해도 루프가 나지 않게 */
     let prevReload = "";
     try { prevReload = sessionStorage.getItem("kxt.reloaded") || ""; } catch(e){}
@@ -4048,6 +4068,35 @@ function applyUiBundle(data, manual){
     try { sessionStorage.setItem("kxt.reloaded", reloadMark); } catch(e){}
     toast("새 버전(" + mark.version + ")으로 자동 업데이트되었습니다");
     setTimeout(function(){ try { location.reload(); } catch(e){} }, 800);
+    return true;
+  } catch(e){ return false; }
+}
+/* 폰 미니앱: 화면 이동이 막혀 있어 같은 화면 안의 프레임으로 새 버전을 띄운다.
+   프레임이 뜨지 않으면 기존 화면을 그대로 둔다(하얀 화면 방지). */
+function applyInFrame(html, version){
+  try {
+    const old = document.getElementById("kxtUpdFrame");
+    if(old) old.remove();
+    const js = '<script>window.__KXT_FRAME__=true;window.initialData=window.initialData||(parent&&parent.initialData)||{};<\/script>';
+    const doc = html.indexOf("<head>") >= 0 ? html.replace("<head>", "<head>" + js) : js + html;
+    const fr = document.createElement("iframe");
+    fr.id = "kxtUpdFrame";
+    fr.setAttribute("allow", "camera; microphone; clipboard-write; fullscreen");
+    fr.style.cssText = "position:fixed;left:0;top:0;width:100%;height:100%;border:0;z-index:99990;background:#F7F0E3";
+    let loaded = false;
+    fr.onload = function(){
+      loaded = true;
+      toast("새 버전(" + version + ")으로 자동 업데이트되었습니다");
+      try { sessionStorage.setItem("kxt.boot.ok", version + "|" + (REMOTE_UI.hash || "")); } catch(e){}
+    };
+    document.body.appendChild(fr);
+    fr.srcdoc = doc;
+    setTimeout(function(){
+      if(!loaded){
+        try { fr.remove(); } catch(e){}
+        toast("새 버전(" + version + ")을 저장했습니다 · 다음에 열 때 적용됩니다");
+      }
+    }, 4500);
     return true;
   } catch(e){ return false; }
 }
@@ -4250,6 +4299,16 @@ window.addEventListener("resize", function(){ clearTimeout(window.__wr); window.
     if(notice){
       sessionStorage.removeItem("kxt.boot.notice");
       setTimeout(function(){ toast("새 버전(" + notice + ")으로 자동 업데이트되었습니다"); }, 700);
+    }
+    /* 지금 실행 중인 버전이 자동 업데이트(캐시)본임을 기록 — 부트 로더의 실패 판정에 쓰인다 */
+    const ap = LS.rawGet("kxt.remote.applied", null);
+    if(ap && ap.version === APP_VERSION && ap.hash) sessionStorage.setItem("kxt.boot.ok", ap.version + "|" + ap.hash);
+    const failed = sessionStorage.getItem("kxt.boot.failed");
+    if(failed){
+      sessionStorage.removeItem("kxt.boot.failed");
+      REMOTE_UI.version = String(failed).split("|")[0] || REMOTE_UI.version;
+      REMOTE_UI.state = "new";
+      setTimeout(function(){ toast("자동 업데이트(" + REMOTE_UI.version + ")를 바로 적용하지 못해 기존 버전으로 실행 중입니다"); }, 900);
     }
   } catch(e){}
   if(SYNC.getUrl() && SYNC.hasPin()) SYNC.pull(true);
