@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ko" data-app-version="v1.9">
+<html lang="ko" data-app-version="v1.9.1">
 <head>
 <meta charset="utf-8">
 <script>
@@ -56,7 +56,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>킴스앱 K.X.T World</title>
 <meta name="theme-color" content="#F7F0E3">
-<meta name="kxt-version" content="v1.9">
+<meta name="kxt-version" content="v1.9.1">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 :root{
@@ -538,8 +538,8 @@ html[data-wide] .att-kpis{grid-template-columns:repeat(4,1fr)}
 <script>
 "use strict";
 /* ═══ 앱 버전 (자동 업데이트 기준) ═════════════════ */
-const APP_VERSION = "v1.9";
-const APP_BUILD = "2026-12-17T07:30+03:00";
+const APP_VERSION = "v1.9.1";
+const APP_BUILD = "2026-12-17T09:10+03:00";
 
 /* ── 도장 기본 정보 ───────────────────────────── */
 const DOJANG = {
@@ -902,7 +902,8 @@ const SYNC = {
     SYNC.timer = setTimeout(function(){ SYNC.syncNow(); }, 350);
   },
   updatePendingBadge(){
-    const n = SYNC.getQueue().length;
+    const pn = (typeof PHOTO_SYNC !== "undefined") ? PHOTO_SYNC.pendingCount() : 0;
+    const n = SYNC.getQueue().length + pn;
     if(!SYNC.getPin()){
       SYNC.setBadge("", "☁️ PIN 입력");
       if(typeof updatePinBanner === "function") updatePinBanner();
@@ -912,18 +913,24 @@ const SYNC = {
     else SYNC.setBadge("", "☁️ 대기");
     if(typeof updatePinBanner === "function") updatePinBanner();
   },
+  /* 올릴 것이 하나라도 있는지 (데이터 + 사진) */
+  hasPending(){
+    if(SYNC.getQueue().length) return true;
+    return (typeof PHOTO_SYNC !== "undefined") ? PHOTO_SYNC.pendingCount() > 0 : false;
+  },
   async syncNow(){
     if(!SYNC.getUrl()) return false;
     const ops = SYNC.collectOps();
     if(ops.length) SYNC.enqueueOps(ops);
     if(!SYNC.getPin()){ SYNC.updatePendingBadge(); return false; }
-    if(!SYNC.getQueue().length) return true;
+    if(!SYNC.hasPending()) return true;
     return await SYNC.flush();
   },
   async flush(silent){
     if(SYNC.pushing) return false;
     const q = SYNC.getQueue();
-    if(!q.length) return true;
+    const pbatch = (typeof PHOTO_SYNC !== "undefined" && PHOTO_SYNC.usable()) ? PHOTO_SYNC.batch() : [];
+    if(!q.length && !pbatch.length) return true;
     if(!SYNC.getUrl()){ SYNC.setBadge("err", "☁️ 미설정"); return false; }
     if(!SYNC.getPin()){ SYNC.updatePendingBadge(); return false; }
     SYNC.pushing = true;
@@ -933,9 +940,15 @@ const SYNC = {
       if(op.value === null) removes.push(op.key);
       else updates[op.key] = SYNC.sanitize(op.value);
     });
+    const photos = {}; const photoRemoves = [];
+    const pnow = SYNC.now();
+    pbatch.forEach(function(it){
+      if(it.deleted) photoRemoves.push(it.no);
+      else if(String(it.data || "").length <= PHOTO_MAX_CHARS) photos[it.no] = { data_url: it.data, hash: it.hash, updated_at: it.updated_at || pnow };
+    });
     SYNC.setBadge("busy", "⏳ 동기화");
     try {
-      const data = await SYNC.pushRaw(updates, removes);
+      const data = await SYNC.pushRaw(updates, removes, photos, photoRemoves);
       const sentAt = {};
       sent.forEach(function(op){ sentAt[op.key] = op.updated_at; });
       const remain = SYNC.getQueue().filter(function(op){
@@ -943,10 +956,18 @@ const SYNC = {
       });
       SYNC.saveQueue(remain);
       if(data && data.state) SYNC.applyRemoteV1(data.state);
+      if(typeof PHOTO_SYNC !== "undefined"){
+        if(data && (data.photo_support === false || typeof data.photo_support === "undefined")) PHOTO_SYNC.supported = false;
+        if(pbatch.length) PHOTO_SYNC.markSent(pbatch, photos, data);
+        if(data && data.photos) PHOTO_SYNC.applyIndex(data.photos);
+      }
       SYNC.lastError = null;
-      if(remain.length){ SYNC.setBadge("busy", "⏳ 재시도 " + remain.length); SYNC.scheduleRetry(800); }
-      else SYNC.setBadge("ok", "🟢 동기화");
-      if(!silent && typeof toast === "function") toast("클라우드와 동기화했습니다");
+      const leftPhotos = (typeof PHOTO_SYNC !== "undefined") ? PHOTO_SYNC.pendingCount() : 0;
+      if(remain.length || leftPhotos){
+        SYNC.setBadge("busy", "⏳ 재시도 " + (remain.length + leftPhotos));
+        SYNC.scheduleRetry(remain.length ? 800 : 450);
+      } else SYNC.setBadge("ok", "🟢 동기화");
+      if(!silent && typeof toast === "function") toast(pbatch.length ? "클라우드로 사진을 보냈습니다" : "클라우드와 동기화했습니다");
       return true;
     } catch(err){
       SYNC.lastError = err;
@@ -961,29 +982,55 @@ const SYNC = {
   scheduleRetry(ms){
     clearTimeout(SYNC.retryTimer);
     SYNC.retryTimer = setTimeout(function(){
-      if(SYNC.getQueue().length) SYNC.flush(true);
+      if(SYNC.hasPending()) SYNC.flush(true);
     }, ms);
   },
-  async pushRaw(updates, removes){
+  async pushRaw(updates, removes, photos, photoRemoves){
     const url = SYNC.getUrl();
+    const payload = { pin: SYNC.getPin(), action: "save", updates: updates, removes: removes };
+    if(photos && Object.keys(photos).length) payload.photos = photos;
+    if(photoRemoves && photoRemoves.length) payload.photo_removes = photoRemoves;
     let data;
     if(SYNC.isMiniApp()){
       const res = await fetch("api/sync", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: url, pin: SYNC.getPin(), updates: updates, removes: removes })
+        body: JSON.stringify({ url: url, pin: SYNC.getPin(), updates: updates, removes: removes, photos: payload.photos || {}, photo_removes: payload.photo_removes || [] })
       });
       data = await res.json();
     } else {
       const res = await fetch(url, {
         method: "POST",
         headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify({ pin: SYNC.getPin(), action: "save", updates: updates, removes: removes })
+        body: JSON.stringify(payload)
       });
       data = await res.json();
     }
     if(!data.ok) throw new Error(data.error || "save_failed");
     return data;
+  },
+  /* 얼굴 사진 1~6장 내려받기 (?action=photos&nos=001,002) */
+  async getPhotos(nos){
+    const url = SYNC.getUrl();
+    if(!url) throw new Error("no_url");
+    const q = "action=photos&pin=" + encodeURIComponent(SYNC.getPin()) + "&nos=" + encodeURIComponent((nos || []).join(",")) + "&_t=" + Date.now();
+    if(SYNC.isMiniApp()){
+      const res = await fetch("api/sync?" + q, { cache: "no-store" });
+      return await res.json();
+    }
+    const sep = url.indexOf("?") >= 0 ? "&" : "?";
+    const res = await fetch(url + sep + q, { cache: "no-store" });
+    return await res.json();
+  },
+  /* 얼굴 사진만 보내기 (사진 1장 = 시트 1행) */
+  async postPhotos(photos, removes){
+    const url = SYNC.getUrl();
+    if(!url) throw new Error("no_url");
+    const body = JSON.stringify({ pin: SYNC.getPin(), action: "save", updates: {}, removes: [], photos: photos || {}, photo_removes: removes || [] });
+    const res = SYNC.isMiniApp()
+      ? await fetch("api/sync", { method: "POST", headers: { "Content-Type": "application/json" }, body: body })
+      : await fetch(url, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: body });
+    return await res.json();
   },
   async pull(silent){
     const url = SYNC.getUrl();
@@ -1003,11 +1050,18 @@ const SYNC = {
       }
       if(!data.ok) throw new Error(data.error || "sync_failed");
       const state = data.state || {};
+      if(typeof PHOTO_SYNC !== "undefined"){
+        PHOTO_SYNC.supported = (typeof data.photo_support === "undefined") ? false : (data.photo_support !== false) && !SYNC.isMiniApp();
+        PHOTO_SYNC.checked = true;
+      }
       SYNC.applyRemoteV1(state);
+      if(typeof PHOTO_SYNC !== "undefined" && data.photos){
+        try { await PHOTO_SYNC.pull(data.photos); } catch(e){}
+      }
       if(typeof renderScreen === "function") renderScreen();
       const localOps = SYNC.collectOps();
       if(localOps.length) SYNC.enqueueOps(localOps);
-      if(SYNC.getQueue().length){
+      if(SYNC.hasPending()){
         await SYNC.flush(true);
       } else {
         SYNC.setBadge("ok", "🟢 동기화");
@@ -1248,6 +1302,287 @@ const SYNC = {
     return true;
   }
 };
+
+/* ═══════════════════════════════════════════════════════════════
+   얼굴 사진 클라우드 동기화 (v1.9.1)
+   · 사진은 예전과 똑같이 이 기기의 localStorage `kxt.photo.<번호>` 에 둔다.
+   · 기기끼리 사진을 맞추기 위한 작은 기록 두 개만 더 둔다.
+       kxt.photo.meta   — 이 기기에서 사진이 마지막으로 바뀐 기록 {hash, updated_at, deleted}
+       kxt.photo.synced — 서버(Photos 시트)와 마지막으로 맞춘 값
+   · 서버에는 사진 1장 = 시트 1행(no/data_url/hash/updated_at/deleted).
+     구글 시트는 셀 하나가 50,000자까지만 담기므로 45,000자를 넘는 사진은 올리지 않는다.
+   · 사진 동의(consent_photo)가 켜진 재원 수련생 사진만 올린다.
+   · 45,000자 방어: 촬영·선택 단계에서 34,000자 이하로 압축하고, 넘으면 올리지 않고 표시만 한다.
+   ═══════════════════════════════════════════════════════════════ */
+const PHOTO_MAX_CHARS = 45000;     /* 시트 단일 셀 50,000자 제한의 안전선 */
+const PHOTO_BATCH = 4;             /* 요청 1회에 올리는 사진 수 */
+const PHOTO_SYNC = {
+  metaKey: "kxt.photo.meta",
+  syncedKey: "kxt.photo.synced",
+  prefKey: "kxt.privacy.photoSync",
+  supported: true,                 /* 서버(Code.gs)가 사진 API를 아는지 */
+  checked: false,                  /* 서버에 한 번이라도 물어봤는지 */
+  pushing: false,
+  lastError: "",
+  _cache: null,
+  invalidate(){ this._cache = null; },
+  on(){ return LS.rawGet(this.prefKey, 1) !== 0; },
+  setOn(v){ LS.rawSet(this.prefKey, v ? 1 : 0); this.invalidate(); },
+  usable(){ return this.on() && this.supported && !SYNC.isMiniApp(); },
+  meta(){ const m = LS.rawGet(this.metaKey, null); return (m && typeof m === "object") ? m : {}; },
+  synced(){ const m = LS.rawGet(this.syncedKey, null); return (m && typeof m === "object") ? m : {}; },
+  hash(data){ const s = String(data || ""); return s ? (SYNC.hash(s) + "-" + s.length) : ""; },
+  /* 사진 원본 (PHOTO_CACHE 를 부풀리지 않도록 LS 에서 바로 읽는다) */
+  raw(no){ const v = LS.rawGet("kxt.photo." + String(no || ""), ""); return (typeof v === "string") ? v : ""; },
+  /* 사진이 바뀌었음을 기록 (데이터는 LS 에 이미 저장된 뒤 호출) */
+  touch(no, data){
+    const k = String(no || "");
+    if(!/^\d{1,4}$/.test(k)) return;
+    const meta = this.meta();
+    const h = this.hash(data);
+    const prev = meta[k];
+    if(prev && prev.hash === h && !!(prev.deleted) === !h) return;
+    meta[k] = { hash: h, updated_at: new Date().toISOString(), deleted: !h };
+    LS.rawSet(this.metaKey, meta);
+    this.invalidate();
+  },
+  /* 사진 동의가 있고 재원인 수련생만 클라우드로 올린다 */
+  allowed(no){
+    const s = BY_NO[String(no)];
+    if(!s || !isActive(s)) return false;
+    let p = null;
+    try { p = profileOf(s); } catch(e){ p = null; }
+    return !!(p && p.consent_photo);
+  },
+  /* 아직 서버와 맞지 않은 사진 목록 */
+  changes(){
+    if(this._cache) return this._cache;
+    const meta = this.meta(), syn = this.synced(), out = [], seen = {};
+    const self = this;
+    LS.keys("kxt.photo.").forEach(function(k){
+      const no = k.slice("kxt.photo.".length);
+      if(!/^\d{1,4}$/.test(no)) return;          /* kxt.photo.meta · kxt.photo.synced · prev. 제외 */
+      seen[no] = 1;
+      const m = meta[no];
+      const data = self.raw(no);
+      const h = self.hash(data);
+      const sv = syn[no];
+      if(m){
+        if(sv && !sv.deleted && sv.hash === h) return;                       /* 서버와 이미 같음 */
+        if(!h && (!sv || (sv.deleted && !sv.hash))) return;                  /* 서버에도 없고 지운 것 */
+        /* 이 기기 사본이 사라졌는데(저장 공간 부족·기기 초기화) 지운 기록도 아니면
+           서버 사진을 지우지 않는다 — pull 에서 다시 받아온다. */
+        if(!data && m.hash && !m.deleted) return;
+        out.push({ no: no, hash: h, len: data.length, updated_at: m.updated_at || "", deleted: !h });
+      } else if(data){
+        /* v1.9.1 이전에 찍은 사진 — 기록이 없다. 서버에 없을 때만 올린다(pull 에서 서버 것이 있으면 받아온다). */
+        out.push({ no: no, hash: h, len: data.length, updated_at: "", deleted: false, legacy: true });
+      }
+    });
+    Object.keys(meta).forEach(function(no){
+      if(seen[no]) return;
+      const m = meta[no], sv = syn[no];
+      if(!m || !m.deleted) return;
+      if(sv && (sv.deleted || !sv.hash)) return;
+      out.push({ no: no, hash: "", len: 0, updated_at: m.updated_at || "", deleted: true });
+    });
+    this._cache = out;
+    return out;
+  },
+  /* 동의·재원·용량 조건을 통과해 실제로 올릴 수 있는 것 */
+  pushable(){
+    if(!this.usable()) return [];
+    return this.changes().filter(function(it){
+      if(!PHOTO_SYNC.allowed(it.no)) return false;
+      if(!it.deleted && Number(it.len || 0) > PHOTO_MAX_CHARS) return false;
+      return true;
+    });
+  },
+  oversized(){
+    if(!this.usable()) return [];
+    return this.changes().filter(function(it){ return !it.deleted && Number(it.len || 0) > PHOTO_MAX_CHARS; });
+  },
+  /* 동의가 없어 올리지 못하는 사진 수 (안내용) */
+  noConsentCount(){
+    if(!this.on()) return 0;
+    return this.changes().filter(function(it){ return !PHOTO_SYNC.allowed(it.no); }).length;
+  },
+  pendingCount(){ try { return this.pushable().length; } catch(e){ return 0; } },
+  batch(){
+    return this.pushable().slice(0, PHOTO_BATCH).map(function(it){
+      const o = { no: it.no, hash: it.hash, len: it.len, updated_at: it.updated_at, deleted: it.deleted, legacy: !!it.legacy };
+      if(!it.deleted) o.data = PHOTO_SYNC.raw(it.no);
+      else o.data = "";
+      return o;
+    });
+  },
+  /* 서버가 준 작은 목록(해시·시각·삭제) 반영 */
+  applyIndex(index){
+    if(!index || typeof index !== "object") return 0;
+    const syn = this.synced();
+    let changed = 0;
+    Object.keys(index).forEach(function(no){
+      const it = index[no];
+      if(!it) return;
+      const e = { hash: String(it.hash || ""), updated_at: String(it.updated_at || ""), deleted: !!it.deleted };
+      const cur = syn[no];
+      if(!cur || cur.hash !== e.hash || !!cur.deleted !== e.deleted || cur.updated_at !== e.updated_at){
+        syn[no] = e; changed++;
+      }
+    });
+    if(changed) LS.rawSet(this.syncedKey, syn);
+    return changed;
+  },
+  /* 서버 사진을 이 기기에 반영 (PHOTO_CACHE 도 즉시 비워 새 사진이 바로 보이게) */
+  write(no, rec){
+    const k = String(no || "");
+    if(!/^\d{1,4}$/.test(k)) return false;
+    const meta = this.meta(), syn = this.synced();
+    const h = String((rec && rec.hash) || "");
+    const ts = String((rec && rec.updated_at) || SYNC.now());
+    const del = !!(rec && (rec.deleted || !rec.data_url));
+    const cur = LS.rawGet("kxt.photo." + k, null);
+    if(!del && rec.data_url){
+      /* 한 번도 서버와 맞춘 적 없는(예전) 사진을 덮어쓸 때는 원본을 한 벌 남긴다 */
+      if(cur && typeof cur === "string" && cur !== rec.data_url && !meta[k]){
+        try { LS.rawSet("kxt.photo.prev." + k, cur); } catch(e){}
+      }
+      LS.rawSet("kxt.photo." + k, rec.data_url);
+      PHOTO_CACHE[k] = String(rec.data_url);
+    } else {
+      if(cur !== null) LS.rawSet("kxt.photo." + k, null);
+      PHOTO_CACHE[k] = "";
+    }
+    const e = { hash: del ? "" : h, updated_at: ts, deleted: del };
+    syn[k] = e; meta[k] = e;
+    LS.rawSet(this.syncedKey, syn);
+    LS.rawSet(this.metaKey, meta);
+    this.invalidate();
+    return true;
+  },
+  /* 서버 → 이 기기. 이 기기에 아직 안 올린 변경이 더 최신이면 그대로 둔다. */
+  async pull(index){
+    if(!index || typeof index !== "object") return 0;
+    this.applyIndex(index);
+    const meta = this.meta();
+    const self = this;
+    const need = [];
+    Object.keys(index).forEach(function(no){
+      const srv = index[no] || {};
+      const srvHash = String(srv.hash || "");
+      const locHash = self.hash(self.raw(no));
+      if(srvHash === locHash) return;
+      const m = meta[no];
+      const mTs = (m && m.updated_at) ? m.updated_at : "";
+      const sTs = String(srv.updated_at || "");
+      const localLost = (locHash === "" && m && m.hash && !m.deleted);   /* 이 기기 사본이 사라짐 */
+      if(!localLost && mTs && m.hash !== srvHash && SYNC.cmp(mTs, sTs) > 0) return;   /* 이 기기 것이 더 최신 */
+      need.push(no);
+    });
+    let got = 0;
+    for(let i = 0; i < need.length; i += 6){
+      const chunk = need.slice(i, i + 6);
+      let data = null;
+      try { data = await SYNC.getPhotos(chunk); }
+      catch(e){ this.lastError = String((e && e.message) || e); break; }
+      if(!data || !data.ok || !data.photos) break;
+      Object.keys(data.photos).forEach(function(no){
+        if(self.write(no, data.photos[no])) got++;
+      });
+    }
+    this.invalidate();
+    return got;
+  },
+  /* 올린 결과를 기록 */
+  markSent(list, sentMap, data){
+    if(!list || !list.length) return;
+    const syn = this.synced(), meta = this.meta();
+    const errors = (data && data.photo_errors) || {};
+    const now = SYNC.now();
+    list.forEach(function(it){
+      const rec = sentMap && sentMap[it.no];
+      const ts = (rec && rec.updated_at) || it.updated_at || now;
+      const bad = errors[it.no];
+      const e = bad
+        ? { hash: String(it.hash || ""), updated_at: now, deleted: !!it.deleted, error: String(bad) }
+        : { hash: it.deleted ? "" : it.hash, updated_at: ts, deleted: !!it.deleted };
+      syn[it.no] = e;
+      if(it.legacy || meta[it.no] || bad) meta[it.no] = { hash: e.hash, updated_at: e.updated_at, deleted: !!e.deleted };
+    });
+    LS.rawSet(this.syncedKey, syn);
+    LS.rawSet(this.metaKey, meta);
+    this.invalidate();
+  },
+  /* 사진만 따로 한 묶음 올리기 (수동 '사진 동기화' 버튼용) */
+  async push(){
+    if(this.pushing || !this.usable()) return false;
+    const list = this.batch();
+    if(!list.length) return true;
+    this.pushing = true;
+    try {
+      const photos = {}, removes = [];
+      const now = SYNC.now();
+      list.forEach(function(it){
+        if(it.deleted) removes.push(it.no);
+        else photos[it.no] = { data_url: it.data, hash: it.hash, updated_at: it.updated_at || now };
+      });
+      const data = await SYNC.postPhotos(photos, removes);
+      if(!data || !data.ok) throw new Error((data && data.error) || "photo_save_failed");
+      if(data.photo_support === false || typeof data.photo_support === "undefined"){ this.supported = false; throw new Error("photo_unsupported"); }
+      this.markSent(list, photos, data);
+      if(data.photos) this.applyIndex(data.photos);
+      this.lastError = "";
+      return true;
+    } catch(err){
+      this.lastError = String((err && err.message) || err);
+      return false;
+    } finally {
+      this.pushing = false;
+    }
+  },
+  statusText(){
+    if(SYNC.isMiniApp()) return "폰 미니앱에서는 미지원 (태블릿·브라우저에서 동기화)";
+    if(!this.on()) return "꺼짐 (이 기기에만 저장)";
+    if(!SYNC.hasPin()) return "PIN 미연결";
+    if(!this.supported) return "서버 구버전 · 새 Code.gs 배포 필요";
+    let n = 0, ov = 0, nc = 0;
+    try { n = this.pendingCount(); ov = this.oversized().length; nc = this.noConsentCount(); } catch(e){}
+    const parts = [];
+    parts.push(n ? "대기 " + n + "장" : "최신");
+    if(nc) parts.push("동의 없음 " + nc + "장 제외");
+    if(ov) parts.push("용량 초과 " + ov + "장 제외");
+    return parts.join(" · ");
+  }
+};
+/* 사진 한 장을 저장하고 동기화 대기열에 올린다 */
+function setPhotoSynced(no, data){
+  const k = String(no || "");
+  if(!k) return;
+  if(data) LS.set("kxt.photo." + k, data); else LS.del("kxt.photo." + k);
+  /* 저장 공간이 모자라 조용히 실패하면 사진이 사라진 것으로 기록되어 서버 사진까지 지워질 수 있다 → 확인 */
+  if(data && !LS.rawGet("kxt.photo." + k, null)){
+    toast("이 기기 저장 공간이 부족해 사진을 저장하지 못했습니다 · 사진 관리에서 공간을 비워 주세요");
+    return;
+  }
+  PHOTO_CACHE[k] = data || "";
+  PHOTO_SYNC.touch(k, data || "");
+  if(typeof SYNC !== "undefined" && !SYNC.applying && SYNC.getPin()) SYNC.enqueue();
+}
+/* 수동 사진 동기화 */
+function photoSyncNow(){
+  if(!SYNC.hasPin()){ toast("먼저 ☁️ 버튼에서 접속 PIN을 입력하세요"); return; }
+  if(!PHOTO_SYNC.on()){ toast("사진 동기화가 꺼져 있습니다 (CSV 화면에서 켤 수 있습니다)"); return; }
+  toast("사진 동기화 중…");
+  (async function(){
+    try { await SYNC.pull(true); } catch(e){}
+    try { await SYNC.syncNow(); } catch(e){}
+    const n = PHOTO_SYNC.pendingCount();
+    if(n) toast("사진 " + n + "장 남음 · 연결되면 이어서 보냅니다");
+    else toast("사진 동기화 완료 · " + PHOTO_SYNC.statusText());
+    if(UI.screen === "data") renderScreen();
+  })();
+}
+
 
 /* ═══ 날짜 ═════════════════════════════════════ */
 const MON = {JAN:0,"FEB":1,MAR:2,APR:3,MAY:4,JUN:5,JUL:6,AUG:7,SEP:8,OCT:9,NOV:10,DEC:11};
@@ -2593,7 +2928,7 @@ function grantPhotoConsent(no){
 function cameraSheetHtml(s){
   return '<div class="grab"></div>' +
     '<h3>📷 얼굴 사진 촬영 <span class="muted sm">' + esc(s.name) + ' · ' + s.no + '</span></h3>' +
-    '<div class="sm muted" style="margin-bottom:10px">촬영하면 160×160 JPEG(25KB 이하)로 줄여 이 기기에 저장되고 키오스크 얼굴 카드에 바로 반영됩니다. 자동 얼굴인식은 하지 않습니다.</div>' +
+    '<div class="sm muted" style="margin-bottom:10px">촬영하면 160×160 JPEG(25KB 이하)로 줄여 이 기기에 저장되고 키오스크 얼굴 카드에 바로 반영됩니다. 사진 동의가 켜진 수련생은 클라우드로도 동기화되어 다른 기기 키오스크에도 나타납니다. 자동 얼굴인식은 하지 않습니다.</div>' +
     '<div class="cam-stage" id="camStage"><video id="camVideo" playsinline autoplay muted></video><div class="cam-hint" id="camHint">카메라 준비 중…</div></div>' +
     '<div class="cam-tools" id="camTools">' +
       '<button type="button" class="btn solid" data-camshoot="1" id="camShootBtn">📸 촬영</button>' +
@@ -2645,6 +2980,8 @@ function jpegBytesOf(u){ return Math.round((u.length - u.indexOf(",") - 1) * 3 /
 function canvasToFace(cv, maxKB){
   let q = 0.86, out = cv.toDataURL("image/jpeg", q);
   while(jpegBytesOf(out) > maxKB * 1024 && q > 0.34){ q -= 0.06; out = cv.toDataURL("image/jpeg", q); }
+  /* 구글 시트 셀 50,000자 제한 방어 — 45,000자를 넘으면 품질을 더 낮춘다 */
+  while(out.length > PHOTO_MAX_CHARS && q > 0.12){ q -= 0.06; out = cv.toDataURL("image/jpeg", q); }
   return { data: out, kb: Math.round(jpegBytesOf(out) / 1024 * 10) / 10 };
 }
 function drawFaceSource(img, sw, sh){
@@ -2674,7 +3011,7 @@ function camShowShot(r){
   const rb = document.getElementById("camRetakeBtn"); if(rb) rb.style.display = "";
   const sv = document.getElementById("camSaveBtn"); if(sv) sv.style.display = "";
   const meta = document.getElementById("camMeta");
-  if(meta) meta.textContent = "160×160 JPEG · " + Number(r.kb).toFixed(1) + "KB · 저장을 누르면 카드에 반영";
+  if(meta) meta.textContent = "160×160 JPEG · " + Number(r.kb).toFixed(1) + "KB · 저장하면 카드에 바로 반영" + (PHOTO_SYNC.on() ? " · 사진 동의가 있으면 다른 기기에도 동기화" : "");
   stopCam();
 }
 function camRetake(){
@@ -2737,6 +3074,7 @@ function camDelete(){
   photoHistoryPush(no, "얼굴 사진 삭제");
   stopCam(); closeSheet(); renderScreen();
   toast(s.name + " 얼굴 사진을 지웠습니다");
+  if(SYNC.hasPin()){ try { SYNC.syncNow(); } catch(e){} }
 }
 function openPhotoPicker(){
   if(!isStaffUnlocked("any")){ openStaffPin("any", "사진 등록", openPhotoPicker); return; }
@@ -2848,7 +3186,7 @@ function openStudentForm(no){
       '<label class="btn sm" for="stPhotoFile">📷 사진 선택 · 촬영</label>' +
       '<input type="file" id="stPhotoFile" accept="image/*" capture="user" style="display:none">' +
       '<button type="button" class="btn sm ghost" data-photodel="1">사진 삭제</button>' +
-      '<div class="tiny muted" id="stPhotoNote">160×160 JPEG로 자동 축소·압축 (25KB 이하) · 사진 동의가 꺼져 있으면 키오스크에는 이니셜 카드로 보입니다</div>' +
+      '<div class="tiny muted" id="stPhotoNote">160×160 JPEG로 자동 축소·압축 (25KB 이하) · 사진 동의가 꺼져 있으면 키오스크에는 이니셜 카드로 보이고 클라우드 동기화에서도 빠집니다</div>' +
     '</div>' +
   '</div>' +
   '<div class="form-sec-title">수강료</div>' +
@@ -2906,6 +3244,14 @@ function migrateStudentNo(oldNo, newNo, reg){
     const v = LS.get(pre + oldNo, null);
     if(v !== null){ LS.set(pre + newNo, v); LS.del(pre + oldNo); }
   });
+  /* 사진 동기화 기록도 새 번호로 옮긴다 */
+  [PHOTO_SYNC.metaKey, PHOTO_SYNC.syncedKey].forEach(function(k){
+    const map = LS.rawGet(k, null);
+    if(!map || typeof map !== "object" || !map[oldNo]) return;
+    map[newNo] = map[oldNo]; delete map[oldNo];
+    LS.rawSet(k, map);
+  });
+  delete PHOTO_CACHE[oldNo]; delete PHOTO_CACHE[newNo];
   LS.keys("kxt.att.").forEach(function(k){
     const arr = LS.get(k, []); if(!Array.isArray(arr)) return;
     const i = arr.indexOf(oldNo);
@@ -3274,9 +3620,8 @@ function photoOf(s){
   return PHOTO_CACHE[no];
 }
 function setPhoto(no, data){
-  if(!no) return;
-  if(data) LS.set("kxt.photo." + String(no), data); else LS.del("kxt.photo." + String(no));
-  PHOTO_CACHE[String(no)] = data || "";
+  /* v1.9.1: 이 기기에 저장 + 기기 간 동기화 기록(kxt.photo.meta)까지 남긴다 */
+  setPhotoSynced(no, data);
 }
 function canShowPhoto(s){ return !!(s && s.no && s.consent_photo && isActive(s) && photoOf(s)); }
 function initialsOf(name){
@@ -3320,7 +3665,8 @@ function photoFromFile(file, cb){
         const side = Math.min(w, h);
         g.drawImage(img, (w - side) / 2, (h - side) / 2, side, side, 0, 0, S, S);
         let q = 0.72, out = cv.toDataURL("image/jpeg", q);
-        while(out.length > 34000 && q > 0.3){ q -= 0.08; out = cv.toDataURL("image/jpeg", q); }
+        while(out.length > 34000 && q > 0.14){ q -= 0.06; out = cv.toDataURL("image/jpeg", q); }
+        if(out.length > PHOTO_MAX_CHARS){ toast("사진이 너무 커서 저장하지 못했습니다 · 다른 사진을 골라 주세요"); return; }
         const kb = Math.round((out.length * 3 / 4) / 1024 * 10) / 10;
         cb(out, kb);
       } catch(e){ toast("사진을 처리하지 못했습니다"); }
@@ -3819,11 +4165,14 @@ function staffCardHtml(){
       return '<button type="button" class="chip" data-coachcls="' + c.id + '" aria-pressed="' + (cc.indexOf(c.id) >= 0) + '">' + esc(c.tab || c.name) + '</button>';
     }).join("") + '</div>' +
     '<label class="check" style="margin-top:10px"><input type="checkbox" id="privacyPhoneSync" data-phonesync="1"' + (shareParentPhone() ? ' checked' : '') + '> 보호자 연락처를 클라우드(시트)에도 저장 <span class="tiny muted">— 기본은 이 기기에만</span></label>' +
+    '<label class="check" style="margin-top:6px"><input type="checkbox" id="privacyPhotoSync"' + (PHOTO_SYNC.on() ? ' checked' : '') + '> 얼굴 사진을 클라우드(시트)로도 동기화 <span class="tiny muted">— 사진 동의가 켜진 재원 수련생만</span></label>' +
+    '<div class="tiny muted" style="margin-top:4px">사진 ' + esc(PHOTO_SYNC.statusText()) + '</div>' +
     '<div class="row2" style="margin-top:9px">' +
       '<button type="button" class="btn sm ghost" data-stafflock="1">지금 잠그기</button>' +
       '<button type="button" class="btn sm" data-csvphone="1">보호자 연락처 포함 CSV (대표 PIN)</button>' +
     '</div>' +
-    '<div class="tiny muted" style="margin-top:9px">' + APP_VERSION + ' · 2026-12-17 · 자동 얼굴인식 없음 · 사진은 이 기기에만 저장</div>' +
+    '<button type="button" class="btn sm" data-photosync="1" style="width:100%;margin-top:8px">📷 사진 동기화 지금</button>' +
+    '<div class="tiny muted" style="margin-top:9px">' + APP_VERSION + ' · 2026-12-17 · 자동 얼굴인식 없음 · 사진은 이 기기에 저장되고, 켜면 사진 동의가 있는 수련생만 클라우드로도 동기화됩니다</div>' +
   '</div>';
 }
 function renderCsv(){
@@ -3860,7 +4209,7 @@ function renderCsv(){
     '<input type="file" id="csvAttFile" accept=".csv,text/csv" style="display:none">' +
     '<div id="csvAttPrev"></div>' +
   '</div>' +
-  '<div class="card tight"><div class="tiny muted">가져오기는 미리보기에서 [가져오기 실행]을 눌러야 반영됩니다. 빨간 행은 제외, 노란 행은 주의(그대로 반영)입니다. 얼굴 사진은 CSV에 담기지 않고 이 기기에만 저장됩니다.</div></div>';
+  '<div class="card tight"><div class="tiny muted">가져오기는 미리보기에서 [가져오기 실행]을 눌러야 반영됩니다. 빨간 행은 제외, 노란 행은 주의(그대로 반영)입니다. 얼굴 사진은 CSV에 담기지 않습니다. 사진은 이 기기에 저장되고, 위 「얼굴 사진 클라우드 동기화」를 켜면 사진 동의가 있는 수련생만 시트로도 동기화됩니다.</div></div>';
   setTimeout(function(){ renderCsvRosterPreview(); renderCsvAttPreview(); }, 0);
   return html;
 }
@@ -3873,6 +4222,7 @@ document.addEventListener("click", function(e){
 
   /* v1.9 — 사진 촬영 배지가 출석 클릭으로 새지 않게 먼저 처리 */
   if((n = hit("[data-photoone]"))){ openPhotoCapture(n.getAttribute("data-photoone")); return; }
+  if((n = hit("[data-photosync]"))){ photoSyncNow(); return; }
 
   if((n = hit("[data-face]"))){ kioskCheck(n.getAttribute("data-face")); return; }
 
@@ -4217,6 +4567,16 @@ document.addEventListener("change", function(e){
     t.value = "";
     return;
   }
+  if(t.id === "privacyPhotoSync"){
+    if(t.checked){
+      PHOTO_SYNC.setOn(true); renderScreen();
+      toast("사진을 클라우드로도 동기화합니다 (사진 동의가 있는 수련생만)");
+      if(SYNC.hasPin()){ try { SYNC.pull(true); } catch(err){} }
+    } else {
+      PHOTO_SYNC.setOn(false); renderScreen(); toast("사진을 이 기기에만 저장합니다");
+    }
+    return;
+  }
   if(t.id === "privacyPhoneSync"){
     if(t.checked && !shareParentPhone()){
       t.checked = false;
@@ -4261,16 +4621,18 @@ window.addEventListener("resize", function(){ clearTimeout(window.__wr); window.
         '<div class="field"><label>Apps Script 웹 앱 URL (/exec)</label><input id="shSyncUrl" type="url" placeholder="https://script.google.com/macros/s/.../exec" value="' + esc(curUrl) + '"></div>' +
         '<div class="field"><label>접속 PIN</label><input id="shSyncPin" type="password" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="PIN 입력" value="' + esc(curPin) + '"></div>' +
         '<div class="tiny muted" style="margin-top:6px" id="shSyncQueue"></div>' +
+        '<div class="tiny muted" style="margin-top:6px" id="shPhotoLine">사진 ' + esc(PHOTO_SYNC.statusText()) + '</div>' +
         '<div class="tiny muted" style="margin-top:6px" id="shVerLine">현재 ' + APP_VERSION + ' · 원격 ' + (REMOTE_UI.version || "확인 전") + ' (' + verStatusText() + ')</div>' +
         '<div class="row-btns" style="margin-top:12px">' +
           '<button type="button" class="btn solid" id="shSyncSave">연결 · 동기화</button>' +
           '<button type="button" class="btn" id="shSyncPull">새로고침</button>' +
+          '<button type="button" class="btn" id="shSyncPhotos">사진 동기화</button>' +
           '<button type="button" class="btn" id="shSyncVer">버전·업데이트</button>' +
           '<a class="btn" href="' + SYNC_CFG.sheetUrl + '" target="_blank" rel="noopener" style="text-decoration:none;text-align:center">시트 열기</a>' +
         '</div>'
       );
       const qEl = document.getElementById("shSyncQueue");
-      if(qEl) qEl.textContent = "동기화 대기 " + SYNC.getQueue().length + "건 · 공통 규격 v1";
+      if(qEl) qEl.textContent = "동기화 대기 " + (SYNC.getQueue().length + PHOTO_SYNC.pendingCount()) + "건 · 공통 규격 v1";
       document.getElementById("shSyncSave").addEventListener("click", async function(){
         const u = document.getElementById("shSyncUrl").value.trim();
         const p = document.getElementById("shSyncPin").value.trim();
@@ -4286,6 +4648,8 @@ window.addEventListener("resize", function(){ clearTimeout(window.__wr); window.
         closeSheet();
         await SYNC.pull(false);
       });
+      const phBtn = document.getElementById("shSyncPhotos");
+      if(phBtn) phBtn.addEventListener("click", function(){ closeSheet(); photoSyncNow(); });
       document.getElementById("shSyncVer").addEventListener("click", function(){
         openVersionSheet();
       });
@@ -4293,15 +4657,15 @@ window.addEventListener("resize", function(){ clearTimeout(window.__wr); window.
   }
   document.addEventListener("visibilitychange", function(){
     if(document.visibilityState === "visible" && SYNC.getUrl() && SYNC.hasPin()){
-      if(SYNC.getQueue().length) SYNC.flush(true); else SYNC.pull(true);
+      if(SYNC.hasPending()) SYNC.flush(true); else SYNC.pull(true);
     }
   });
   window.addEventListener("online", function(){
     if(!SYNC.hasPin()) { SYNC.updatePendingBadge(); return; }
-    if(SYNC.getQueue().length) SYNC.flush(true); else if(SYNC.getUrl()) SYNC.pull(true);
+    if(SYNC.hasPending()) SYNC.flush(true); else if(SYNC.getUrl()) SYNC.pull(true);
   });
   window.addEventListener("offline", function(){ SYNC.updatePendingBadge(); });
-  setInterval(function(){ if(SYNC.getQueue().length && SYNC.hasPin() && navigator.onLine !== false) SYNC.flush(true); }, 20000);
+  setInterval(function(){ if(SYNC.hasPending() && SYNC.hasPin() && navigator.onLine !== false) SYNC.flush(true); }, 20000);
   renderScreen();
   updatePinBanner();
   updateVerBadge();
