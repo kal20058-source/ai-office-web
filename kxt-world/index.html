@@ -1,10 +1,47 @@
 <!DOCTYPE html>
-<html lang="ko">
+<html lang="ko" data-app-version="v1.9">
 <head>
 <meta charset="utf-8">
+<script>
+/* ── v1.9 부트스트랩 로더 ──
+   가장 먼저 실행된다. localStorage 에 더 새 버전(kxt.bundle)이 있으면
+   다른 스크립트가 실행되기 전에 그 화면으로 갈아끼운다(중복 선언 충돌 없음).
+   세션 1회 가드(sessionStorage)로 무한 리로드가 나지 않는다. */
+(function () {
+  try {
+    var cur = document.documentElement.getAttribute("data-app-version") || "";
+    var raw = localStorage.getItem("kxt.bundle");
+    if (!raw) return;
+    var b = JSON.parse(raw) || {};
+    if (!b.html || !b.version) return;
+    function pv(v) { return String(v || "0").replace(/[^0-9.]/g, "").split(".").map(function (x) { return parseInt(x, 10) || 0; }); }
+    var a = pv(cur), n = pv(b.version), higher = false;
+    for (var i = 0; i < Math.max(a.length, n.length); i++) {
+      var x = a[i] || 0, y = n[i] || 0;
+      if (y > x) { higher = true; break; }
+      if (y < x) break;
+    }
+    if (!higher) return;
+    var mark = String(b.version) + "|" + String(b.hash || "");
+    var lastMark = "", lastAt = 0;
+    try { lastMark = sessionStorage.getItem("kxt.boot.mark") || ""; } catch (e) {}
+    try { lastAt = parseInt(sessionStorage.getItem("kxt.boot.at") || "0", 10) || 0; } catch (e) {}
+    if (lastMark === mark && (Date.now() - lastAt) < 2000) return;
+    try {
+      sessionStorage.setItem("kxt.boot.mark", mark);
+      sessionStorage.setItem("kxt.boot.at", String(Date.now()));
+    } catch (e) {}
+    /* 새 화면을 blob 문서로 띄운다(같은 origin·같은 localStorage 유지).
+       document.write 처럼 전역 선언이 충돌하지 않는다. */
+    var u = URL.createObjectURL(new Blob([b.html], { type: "text/html" }));
+    location.replace(u);
+  } catch (e) { /* 실패하면 내장 버전으로 그냥 작동 */ }
+})();
+</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>킴스앱 K.X.T World</title>
 <meta name="theme-color" content="#F7F0E3">
+<meta name="kxt-version" content="v1.9">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 :root{
@@ -383,6 +420,26 @@ html[data-wide] .facegrid{grid-template-columns:repeat(6,1fr)}
 .csv-tbl tr.warn td{background:#F9F0D2}
 .csv-sum{display:flex;gap:7px;flex-wrap:wrap;margin-top:8px;font-size:11.5px}
 .csv-sum span{border:1px solid var(--line);border-radius:999px;padding:3px 9px;background:var(--surface);font-weight:700;color:var(--ink)}
+
+/* ── v1.9: 키오스크 즉시 촬영 · 직원 PIN · 보호자 연락처 잠금 ── */
+.cbadge{position:absolute;right:8px;bottom:42px;width:25px;height:25px;border-radius:999px;background:var(--surface);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:12.5px;line-height:1;box-shadow:0 1px 4px rgba(59,47,36,.22);z-index:2}
+.cbadge.new{background:var(--primary);border-color:var(--primary-d);box-shadow:0 1px 5px rgba(59,47,36,.32)}
+.cam-stage{position:relative;width:100%;aspect-ratio:1/1;max-width:360px;margin:0 auto 10px;border-radius:16px;overflow:hidden;background:#241B12;border:1px solid var(--line)}
+.cam-stage video,.cam-stage img{width:100%;height:100%;object-fit:cover;display:block}
+.cam-stage video{transform:scaleX(-1)}
+.cam-hint{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#F3E7D2;font-size:12.5px;padding:18px;text-align:center;line-height:1.45}
+.cam-hint:empty{display:none}
+.cam-tools{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-bottom:8px}
+.phone-lock{display:flex;gap:7px;align-items:center}
+.phone-lock input{flex:1 1 0;min-width:0}
+.phone-lock input[readonly]{background:var(--surface2);letter-spacing:.1em;color:var(--muted)}
+.phone-lock .btn{flex:0 0 auto;white-space:nowrap}
+.ver-badge{font-family:"Barlow Condensed",sans-serif;font-size:11px;font-weight:700;letter-spacing:.08em;color:var(--primary);border:1px solid var(--line);border-radius:999px;padding:4px 9px;background:var(--surface2);white-space:nowrap;cursor:pointer}
+.ver-badge[data-state="latest"]{color:#0F6B57;border-color:#A8D5C4;background:#E0F0E7}
+.ver-badge[data-state="new"]{color:#8E1F17;border-color:#E2A9A1;background:#FBE5E2}
+.ver-badge[data-state="updated"]{color:#0F6B57;border-color:#7DAF6E;background:#E3F0DC}
+.ver-badge[data-state="offline"]{color:var(--muted)}
+.toprow{flex-wrap:wrap}
 html[data-wide] .att-kpis{grid-template-columns:repeat(4,1fr)}
 </style>
 </head>
@@ -393,7 +450,7 @@ html[data-wide] .att-kpis{grid-template-columns:repeat(4,1fr)}
     <div class="brand-txt">
       <span class="kick">Taekwondo Dojang Console</span>
       <h1>K.X.T World</h1>
-      <span class="sub">KIM'S XTREME TAEKWONDO QATAR</span>
+      <span class="sub">KIM'S XTREME TAEKWONDO QATAR · v1.9</span>
     </div>
   </div>
   <div class="toprow">
@@ -401,6 +458,7 @@ html[data-wide] .att-kpis{grid-template-columns:repeat(4,1fr)}
       <button type="button" data-role="ceo" aria-pressed="true">대표</button>
       <button type="button" data-role="coach" aria-pressed="false">사범</button>
     </div>
+    <button type="button" class="ver-badge" id="verBtn" title="앱 버전 · 업데이트 확인" data-verbtn="1">v1.9</button>
     <button type="button" class="sync-pill" id="syncBtn" title="클라우드 동기화">☁️ 로컬</button>
     <div class="today" id="todayLabel">—</div>
   </div>
@@ -463,6 +521,10 @@ html[data-wide] .att-kpis{grid-template-columns:repeat(4,1fr)}
 <a id="dl" download="kxt.png" style="display:none"></a>
 <script>
 "use strict";
+/* ═══ 앱 버전 (자동 업데이트 기준) ═════════════════ */
+const APP_VERSION = "v1.9";
+const APP_BUILD = "2026-12-17T07:30+03:00";
+
 /* ── 도장 기본 정보 ───────────────────────────── */
 const DOJANG = {
   name: "KIM'S XTREME TAEKWONDO QATAR",
@@ -637,7 +699,7 @@ const SYNC_CFG = {
   schema: "v1",
   queueKey: "kxt.offline_queue",
   metaKey: "kxt.v1.meta",
-  localOnlyPrefixes: ["kxt.sync.", "kxt.offline_queue", "kxt.v1.meta", "kxt.photo."]
+  localOnlyPrefixes: ["kxt.sync.", "kxt.offline_queue", "kxt.v1.meta", "kxt.photo.", "kxt.staff.", "kxt.coach.", "kxt.privacy."]
 };
 let REG_CACHE = null;   /* kxt.students.reg 파싱 캐시 (반복 profileOf 호출 대비) */
 let PHOTO_CACHE = {};   /* 얼굴 사진 캐시 (고유번호 → data URL) */
@@ -675,6 +737,10 @@ const SYNC = {
   SENSITIVE_KEYS: ["phone","mobile","contact","whatsapp","email","address","salary","wage","payroll","급여","세금","tax","income","pin_hash","pinhash","password","resident","rrn","bank","account","card","연락처","전화"],
   isSensitiveKey(k){
     const s = String(k || "").toLowerCase();
+    /* v1.9: 동의 여부는 개인정보가 아니고(사진·WhatsApp 동의 스키마), 보호자 연락처는 대표가
+       「클라우드 저장」을 켰을 때만 레코드에 담기므로 통과시킨다. */
+    if(s.indexOf("consent_") === 0) return false;
+    if(s === "parent_phone" || s === "parent_tel") return false;
     if(s === "tel" || s.indexOf("_tel") >= 0 || s.indexOf("tel_") >= 0) return true;
     for(let i=0;i<SYNC.SENSITIVE_KEYS.length;i++){ if(s.indexOf(SYNC.SENSITIVE_KEYS[i]) >= 0) return true; }
     return false;
@@ -744,7 +810,8 @@ const SYNC = {
       name_en:str(rec.name_en), joined:str(rec.joined), fee_start:str(rec.fee_start), fee_end:str(rec.fee_end),
       fee_amount:(rec.fee_amount === "" || rec.fee_amount == null) ? "" : (Number(rec.fee_amount) || 0),
       birth:str(rec.birth), guardian_lang:str(rec.guardian_lang),
-      consent_notice:!!rec.consent_notice, consent_photo:!!rec.consent_photo,
+      consent_notice:!!rec.consent_notice, consent_photo:!!rec.consent_photo, consent_whatsapp:!!rec.consent_whatsapp,
+      parent_name:str(rec.parent_name), parent_phone:str(rec.parent_phone),
       memo:str(rec.memo), updated_by:str(rec.updated_by),
       history:Array.isArray(rec.history) ? rec.history.slice(-10) : []
     };
@@ -990,7 +1057,7 @@ const SYNC = {
           const localTs = (local && local.updated_at) ? local.updated_at : "";
           const extra = !!(rec.joined || rec.name_en || rec.fee_start || rec.fee_end || rec.birth || rec.memo || rec.updated_by ||
             (Array.isArray(rec.history) && rec.history.length) || rec.active === false || rec.guardian_lang ||
-            rec.consent_notice || rec.consent_photo || !s ||
+            rec.consent_notice || rec.consent_photo || rec.consent_whatsapp || !s ||
             (rec.name && rec.name !== s.name) || (rec.class_id && rec.class_id !== s.cls) ||
             (rec.fee_amount !== "" && rec.fee_amount != null));
           if(!extra) return;
@@ -1002,8 +1069,10 @@ const SYNC = {
             fee_start: rec.fee_start || "", fee_end: rec.fee_end || rec.due_date || "",
             fee_amount: (rec.fee_amount === "" || rec.fee_amount == null) ? "" : Number(rec.fee_amount),
             birth: rec.birth || "",
-            guardian_name: (local && local.guardian_name) || "", guardian_phone: (local && local.guardian_phone) || "",
+            guardian_name: rec.parent_name || (local && local.guardian_name) || "",
+            guardian_phone: rec.parent_phone || (local && local.guardian_phone) || "",
             guardian_lang: rec.guardian_lang || "", consent_notice: rec.consent_notice ? 1 : 0, consent_photo: rec.consent_photo ? 1 : 0,
+            consent_whatsapp: (rec.consent_whatsapp === undefined || rec.consent_whatsapp === null) ? (rec.consent_notice ? 1 : 0) : (rec.consent_whatsapp ? 1 : 0),
             memo: rec.memo || "", active: rec.active === false ? 0 : 1,
             created_at: (local && local.created_at) || rec.created_at || SYNC.now(), updated_at: rec.updated_at || SYNC.now(),
             updated_by: rec.updated_by || "", history: Array.isArray(rec.history) ? rec.history.slice(-PROFILE_HISTORY_MAX) : ((local && local.history) || []),
@@ -1203,6 +1272,7 @@ function studentFromProfile(p){
     name_en: p.name_en || "", joined: p.joined || "", fee_start: p.fee_start || "", fee_amount: p.fee_amount,
     birth: p.birth || "", guardian_name: p.guardian_name || "", guardian_phone: p.guardian_phone || "",
     guardian_lang: p.guardian_lang || "", consent_notice: p.consent_notice ? 1 : 0, consent_photo: p.consent_photo ? 1 : 0,
+    consent_whatsapp: (p.consent_whatsapp === undefined || p.consent_whatsapp === null) ? (p.consent_notice ? 1 : 0) : (p.consent_whatsapp ? 1 : 0),
     memo: p.memo || "", created_at: p.created_at || "", updated_at: p.updated_at || "", updated_by: p.updated_by || "",
     history: Array.isArray(p.history) ? p.history.slice() : []
   };
@@ -1213,6 +1283,7 @@ function applyProfileToStudent(s, p){
   s.name_en = p.name_en || ""; s.joined = p.joined || ""; s.fee_start = p.fee_start || ""; s.fee_amount = p.fee_amount;
   s.birth = p.birth || ""; s.guardian_name = p.guardian_name || ""; s.guardian_phone = p.guardian_phone || "";
   s.guardian_lang = p.guardian_lang || ""; s.consent_notice = p.consent_notice ? 1 : 0; s.consent_photo = p.consent_photo ? 1 : 0;
+  s.consent_whatsapp = (p.consent_whatsapp === undefined || p.consent_whatsapp === null) ? (p.consent_notice ? 1 : 0) : (p.consent_whatsapp ? 1 : 0);
   s.memo = p.memo || ""; s.created_at = p.created_at || ""; s.updated_at = p.updated_at || ""; s.updated_by = p.updated_by || "";
   s.history = Array.isArray(p.history) ? p.history.slice() : [];
 }
@@ -1248,6 +1319,7 @@ function profileOf(s){
     fee_start: s.fee_start || "", fee_end: (s.pd || ""), fee_amount: (s.fee_amount === 0 || s.fee_amount) ? s.fee_amount : "",
     birth: s.birth || "", guardian_name: s.guardian_name || "", guardian_phone: s.guardian_phone || "",
     guardian_lang: s.guardian_lang || "", consent_notice: s.consent_notice ? 1 : 0, consent_photo: s.consent_photo ? 1 : 0,
+    consent_whatsapp: (s.consent_whatsapp === undefined || s.consent_whatsapp === null) ? (s.consent_notice ? 1 : 0) : (s.consent_whatsapp ? 1 : 0),
     memo: s.memo || "", active: s.active === false ? 0 : 1,
     created_at: s.created_at || "", updated_at: s.updated_at || "", updated_by: s.updated_by || "",
     history: Array.isArray(s.history) ? s.history : [], custom: !!s.custom
@@ -1259,6 +1331,7 @@ function profileOf(s){
   base.active = (base.active === 0 || base.active === "0" || base.active === false) ? 0 : 1;
   base.consent_notice = base.consent_notice ? 1 : 0;
   base.consent_photo = base.consent_photo ? 1 : 0;
+  base.consent_whatsapp = (base.consent_whatsapp === undefined || base.consent_whatsapp === null || base.consent_whatsapp === "") ? (base.consent_notice ? 1 : 0) : (base.consent_whatsapp ? 1 : 0);
   return base;
 }
 function feeAmountOf(s){
@@ -1305,16 +1378,20 @@ function findDuplicateStudents(cand){
 }
 function studentSyncRecord(s){
   const p = profileOf(s);
-  return {
+  const rec = {
     id:"student:"+s.no, no:s.no, name:s.name, class_id:s.cls, due_date:s.pd||null, due_text:s.pdText||"",
     belt: beltOf(s)||"", active: isActive(s),
     name_en:p.name_en||"", joined:p.joined||"", fee_start:p.fee_start||"", fee_end:p.fee_end||"",
     fee_amount:(p.fee_amount === "" || p.fee_amount == null) ? "" : (Number(p.fee_amount) || 0),
     birth:p.birth||"", guardian_lang:p.guardian_lang||"",
     consent_notice:p.consent_notice ? true : false, consent_photo:p.consent_photo ? true : false,
+    consent_whatsapp:p.consent_whatsapp ? true : false, parent_name:p.guardian_name||"",
     memo:p.memo||"", updated_by:p.updated_by||"", history:(p.history || []).slice(-10)
-    /* 보호자 이름·WhatsApp 번호는 시트 비저장(민감정보) — 레코드에 넣지 않음 */
+    /* 보호자 WhatsApp 번호는 기본적으로 시트 비저장(민감정보).
+       대표가 「보호자 연락처를 클라우드에도 저장」(kxt.privacy.parentPhone=1)을 켰을 때만 parent_phone 으로 담는다. */
   };
+  if(shareParentPhone() && p.guardian_phone) rec.parent_phone = String(p.guardian_phone);
+  return rec;
 }
 function studentOptionLabel(x){ return x.name + " (" + x.no + ")" + (isActive(x) ? "" : " [퇴원]"); }
 
@@ -1712,6 +1789,7 @@ function attKioskHtml(date){
   const roster = (kioskCls === "all" ? STUDENTS : ofClass(kioskCls)).filter(isActive);
   const kioskTabs = [{id:"all", tab:"전체"}].concat(CLASSES.map(function(c){ return {id:c.id, tab:c.tab || c.name}; }));
   const attended = roster.filter(function(s){ return attStatus(s.cls, date, s.no) !== "none"; });
+  const staffOpen = isStaffUnlocked("any");
   const faces = roster.map(function(s){
     const st = attStatus(s.cls, date, s.no);
     const t = attTime(s.cls, date, s.no);
@@ -1719,8 +1797,10 @@ function attKioskHtml(date){
     let ph = "";
     try { ph = (s.consent_photo && photoOf(s)) ? photoOf(s) : ""; } catch(e){ ph = ""; }
     inner = ph ? '<img src="'+ph+'" alt="" loading="lazy">' : avatarHtml(s);
+    const cam = (staffOpen || !ph) ? '<span class="cbadge'+(ph?"":" new")+'" data-photoone="'+s.no+'" role="button" aria-label="'+esc(s.name)+' 사진 촬영" title="사진 촬영 (사범·대표 PIN)">📷</span>' : '';
     return '<button type="button" class="facecard'+(st==="present"?" on":(st==="late"?" on late":""))+'" data-face="'+s.no+'" data-hay="'+esc((s.name+" "+s.no).toLowerCase())+'">'+
       '<span class="ph">'+inner+'</span>'+
+      cam+
       '<span class="belt-dot" style="background:'+beltHex(beltOf(s))+'"></span>'+
       ((st==="present"||st==="late") ? '<span class="tm'+(st==="late"?" late":"")+'">'+esc(t || ATT_LABEL[st])+'</span>' : '')+
       '<span class="nm">'+esc(s.name)+'</span><span class="no">'+s.no+'</span></button>';
@@ -1735,10 +1815,14 @@ function attKioskHtml(date){
       '<div class="kiosk-msg'+(UI.kioskMsg?" on "+UI.kioskMsg.cls:"")+'" id="kMsg">'+(UI.kioskMsg?esc(UI.kioskMsg.text):"")+'</div>'+
       '<div style="display:flex;gap:8px;align-items:center;margin:10px 0 2px">'+
         '<input id="faceSearch" type="search" placeholder="이름·번호로 찾기" style="flex:1 1 0">'+
-        '<span class="tiny muted" style="flex:0 0 auto">출석 '+attended.length+' / '+roster.length+'</span>'+
+        '<button type="button" class="btn sm" data-photocap="1" style="flex:0 0 auto" title="키오스크 사진 등록">📷 사진 등록</button>'+
+      '</div>'+
+      '<div class="tiny muted" id="kioskStaffRow" style="display:flex;gap:6px;align-items:center;justify-content:space-between;margin:2px 2px 4px">'+
+        '<span>'+(staffOpen ? '🔓 직원 PIN 열림 · 사진 촬영 가능' : '사진 촬영은 사범·대표 PIN 확인 뒤에 됩니다')+'</span>'+
+        '<span style="flex:0 0 auto">출석 '+attended.length+' / '+roster.length+'</span>'+
       '</div>'+
       '<div class="facegrid" id="faceGrid">'+(faces || '<div class="empty"><b>표시할 수련생이 없습니다</b>다른 반을 골라 보세요.</div>')+'</div>'+
-      '<div class="tiny muted" style="text-align:left;margin-top:8px">얼굴 사진을 한 번 누르면 바로 출석되고 시각이 함께 기록됩니다. 사진 활용에 동의하지 않은 수련생은 띠 색 이니셜 카드로 보입니다.</div>'+
+      '<div class="tiny muted" style="text-align:left;margin-top:8px">얼굴 사진을 한 번 누르면 바로 출석되고 시각이 함께 기록됩니다. 사진 활용에 동의하지 않은 수련생은 띠 색 이니셜 카드로 보입니다.<br>📷 를 누르면 그 자리에서 촬영·재촬영합니다 — 자동 얼굴인식은 하지 않습니다.</div>'+
       '<details class="padbox"><summary>번호 키패드 · 이름 목록 (보조)</summary>'+
         '<div class="disp" style="margin-top:10px"><div class="dnum" id="kDisp">'+(kioskBuf||"—")+'</div><div class="dlbl">수련생 고유번호 3자리</div></div>'+
         '<div class="pad">'+digits+'</div>'+
@@ -2278,8 +2362,12 @@ function openSheet(no){
     '<button class="btn ghost" style="width:100%;margin-top:12px" data-close="1">닫기</button>';
   document.getElementById("sheet").classList.add("on");
 }
-function closeSheet(){ document.getElementById("sheet").classList.remove("on"); }
+function closeSheet(){
+  if(typeof stopCam === "function") stopCam();
+  document.getElementById("sheet").classList.remove("on");
+}
 function openSheetHtml(html){
+  if(typeof stopCam === "function") stopCam();
   document.getElementById("sheetBody").innerHTML = html;
   document.getElementById("sheet").classList.add("on");
 }
@@ -2314,6 +2402,345 @@ function copyText(t){
 }
 
 
+/* ═══════════════════════════════════════════════════════════
+   v1.9 (2026-12-17) — 직원 PIN · 권한 · 키오스크 즉시 촬영
+   ※ APP_VERSION · APP_BUILD 는 파일 맨 위에 있다.
+   ※ 자동 얼굴인식은 쓰지 않는다. 사진은 사범·대표가 눌러서 찍는 것뿐이다.
+   ═══════════════════════════════════════════════════════════ */
+const STAFF_PIN_KEY = "kxt.staff.pins";
+const STAFF_UNLOCK_KEY = "kxt.staff.unlock";
+const STAFF_UNLOCK_MS = 15 * 60 * 1000;
+const STAFF_ROLE_LABEL = { ceo: "대표", coach: "사범" };
+
+function staffPins(){
+  const v = LS.rawGet(STAFF_PIN_KEY, null);
+  return (v && typeof v === "object" && !Array.isArray(v)) ? v : {};
+}
+function savePins(v){ LS.rawSet(STAFF_PIN_KEY, v); }
+function pinSalt(){ return String(Date.now().toString(36)) + Math.random().toString(36).slice(2, 7); }
+function pinHash(pin, salt){ return SYNC.hash(String(salt) + "|" + String(pin) + "|kxt-v1.9"); }
+function pinSetRoles(){ const p = staffPins(); return ["ceo","coach"].filter(function(r){ return !!(p[r] && p[r].hash); }); }
+function setStaffPin(role, pin){
+  const p = staffPins(); const salt = pinSalt();
+  p[role] = { salt: salt, hash: pinHash(pin, salt), at: new Date().toISOString() };
+  savePins(p);
+}
+function checkStaffPin(role, pin){
+  const p = staffPins()[role];
+  if(!p || !p.hash) return false;
+  return pinHash(String(pin == null ? "" : pin).replace(/\D/g, ""), p.salt) === p.hash;
+}
+function staffUnlock(){
+  let u = null;
+  try { u = JSON.parse(sessionStorage.getItem(STAFF_UNLOCK_KEY) || "null"); } catch(e){ u = null; }
+  if(!u || !u.role || Date.now() > Number(u.exp || 0)){
+    try { sessionStorage.removeItem(STAFF_UNLOCK_KEY); } catch(e){}
+    return null;
+  }
+  return u;
+}
+function unlockStaff(role){
+  try { sessionStorage.setItem(STAFF_UNLOCK_KEY, JSON.stringify({ role: role, exp: Date.now() + STAFF_UNLOCK_MS })); } catch(e){}
+}
+function staffLock(){ try { sessionStorage.removeItem(STAFF_UNLOCK_KEY); } catch(e){} }
+function isStaffUnlocked(need){
+  const u = staffUnlock(); if(!u) return false;
+  if(need === "any") return u.role === "ceo" || u.role === "coach";
+  return u.role === need;
+}
+function staffActor(){
+  const u = staffUnlock();
+  if(u) return (u.role === "ceo" ? "대표" : "사범") + "(PIN)";
+  return UI.role === "coach" ? "사범" : "대표";
+}
+/* 사범 담당 반 — 기본은 전체. 대표가 CSV 화면에서 좁힌다. */
+function coachClasses(){
+  const v = LS.rawGet("kxt.coach.classes", null);
+  return (Array.isArray(v) && v.length) ? v : CLASSES.map(function(c){ return c.id; });
+}
+function setCoachClasses(arr){ LS.rawSet("kxt.coach.classes", (Array.isArray(arr) ? arr : []).slice()); }
+function canManageClass(cid){ return UI.role !== "coach" || coachClasses().indexOf(cid) >= 0; }
+function canManageStudent(s){ return !!s && canManageClass(s.cls); }
+/* 보호자 연락처 클라우드 저장 (기본 끔 — 대표 PIN으로 켜고 끈다) */
+function shareParentPhone(){ return LS.rawGet("kxt.privacy.parentPhone", 0) === 1; }
+function setShareParentPhone(on){ LS.rawSet("kxt.privacy.parentPhone", on ? 1 : 0); }
+
+/* ── PIN 시트 ─────────────────────────────── */
+let PIN_UI = { need: "any", mode: "verify", role: "", back: null };
+function pinRoleChoices(need){
+  const set = pinSetRoles();
+  if(need === "any") return set;
+  return set.indexOf(need) >= 0 ? [need] : [];
+}
+function openStaffPin(need, title, cb){
+  PIN_UI = { need: need || "any", mode: "verify", role: "", back: cb || null };
+  const avail = pinRoleChoices(PIN_UI.need);
+  if(!avail.length){
+    PIN_UI.mode = "setup";
+    PIN_UI.role = (PIN_UI.need === "coach") ? "coach" : "ceo";
+  }
+  renderPinSheet(title || "");
+}
+function openPinSetup(role, title, cb){
+  PIN_UI = { need: role, mode: "setup", role: role, back: cb || null };
+  renderPinSheet(title || "");
+}
+function renderPinSheet(title){
+  const roleLbl = PIN_UI.need === "coach" ? "사범" : (PIN_UI.need === "ceo" ? "대표" : "대표·사범");
+  let body = '<div class="grab"></div><h3>🔒 ' + esc(title || "직원 확인") + '</h3>';
+  if(PIN_UI.mode === "setup"){
+    body += '<div class="sm muted" style="margin-bottom:10px">' + STAFF_ROLE_LABEL[PIN_UI.role] + ' PIN이 아직 없습니다. 이 기기에서만 쓰는 4자리 PIN을 정하면 다음부터 사진 촬영·연락처 확인 때 이 PIN을 씁니다. (시트·클라우드로 보내지 않습니다)</div>' +
+      '<div class="field"><label>새 ' + STAFF_ROLE_LABEL[PIN_UI.role] + ' PIN (숫자 4자리)</label><input id="pinNew" type="password" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="••••"></div>' +
+      '<div class="field"><label>PIN 한 번 더</label><input id="pinNew2" type="password" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="••••"></div>' +
+      '<div class="form-err" id="pinErr"></div>' +
+      '<div class="row2"><button type="button" class="btn ghost" data-close="1">취소</button>' +
+      '<button type="button" class="btn solid" data-pinsave="1">PIN 정하고 계속</button></div>';
+  } else {
+    body += '<div class="sm muted" style="margin-bottom:10px">' + roleLbl + ' PIN 4자리를 입력하세요. 확인하면 15분 동안 열려 있습니다.</div>' +
+      '<div class="field"><label>' + roleLbl + ' PIN</label><input id="pinInput" type="password" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="••••"></div>' +
+      '<div class="form-err" id="pinErr"></div>' +
+      '<div class="row2"><button type="button" class="btn ghost" data-close="1">취소</button>' +
+      '<button type="button" class="btn solid" data-pinverify="1">확인</button></div>' +
+      '<div class="tiny muted" style="margin-top:10px">이 기기 전용 화면 잠금입니다. PIN을 잊었다면 <button type="button" class="btn sm ghost" data-pinreset="' + (PIN_UI.need === "coach" ? "coach" : "ceo") + '" style="margin-left:4px">새로 정하기</button></div>';
+  }
+  openSheetHtml(body);
+  const focusEl = document.getElementById(PIN_UI.mode === "setup" ? "pinNew" : "pinInput");
+  if(focusEl && focusEl.focus) setTimeout(function(){ try { focusEl.focus(); } catch(e){} }, 60);
+}
+function pinErr(msg){ const e = document.getElementById("pinErr"); if(e){ e.textContent = msg; e.classList.add("on"); } toast(msg); }
+function pinSaveAct(){
+  const a = document.getElementById("pinNew"), b = document.getElementById("pinNew2");
+  const p1 = a ? String(a.value || "").replace(/\D/g, "") : "";
+  const p2 = b ? String(b.value || "").replace(/\D/g, "") : "";
+  if(p1.length !== 4) return pinErr("PIN은 숫자 4자리로 정하세요");
+  if(p1 !== p2) return pinErr("두 번 입력한 PIN이 다릅니다");
+  setStaffPin(PIN_UI.role, p1);
+  unlockStaff(PIN_UI.role);
+  const cb = PIN_UI.back; PIN_UI.back = null;
+  const role = PIN_UI.role;
+  closeSheet();
+  toast(STAFF_ROLE_LABEL[role] + " PIN을 정했습니다 (이 기기만)");
+  if(cb) cb(); else renderScreen();
+}
+function pinVerifyAct(){
+  const el = document.getElementById("pinInput");
+  const pin = el ? String(el.value || "").replace(/\D/g, "") : "";
+  if(pin.length !== 4) return pinErr("PIN 4자리를 입력하세요");
+  const avail = pinRoleChoices(PIN_UI.need);
+  let hitRole = "";
+  for(let i = 0; i < avail.length; i++){ if(checkStaffPin(avail[i], pin)){ hitRole = avail[i]; break; } }
+  if(!hitRole) return pinErr("PIN이 맞지 않습니다");
+  unlockStaff(hitRole);
+  const cb = PIN_UI.back; PIN_UI.back = null;
+  closeSheet();
+  toast(STAFF_ROLE_LABEL[hitRole] + " PIN 확인 · 15분 열림");
+  if(cb) cb(); else renderScreen();
+}
+
+/* ── 키오스크 사진: 동의 → PIN → 촬영 → 다시찍기/삭제 → 저장 ── */
+let CAM = { no: "", stream: null, shot: "", kb: 0, fallback: false, delArmed: false };
+function stopCam(){
+  try { if(CAM.stream && CAM.stream.getTracks) CAM.stream.getTracks().forEach(function(t){ try { t.stop(); } catch(e){} }); } catch(e){}
+  CAM.stream = null;
+  const v = document.getElementById("camVideo");
+  if(v){ try { v.pause(); } catch(e){} try { v.srcObject = null; } catch(e){} }
+}
+function camHint(txt){
+  const el = document.getElementById("camHint");
+  if(el) el.textContent = txt || "";
+}
+function openPhotoCapture(no){
+  const s = BY_NO[no];
+  if(!s) return toast("수련생을 찾을 수 없습니다");
+  if(!canManageStudent(s)) return toast(s.name + " 님은 담당 반이 아닙니다 (대표 권한으로만 수정)");
+  if(!isStaffUnlocked("any")){ openStaffPin("any", "사진 촬영", function(){ openPhotoCapture(no); }); return; }
+  const p = profileOf(s);
+  if(!p.consent_photo){ openPhotoConsent(s); return; }
+  openCameraSheet(s);
+}
+function openPhotoConsent(s){
+  openSheetHtml('<div class="grab"></div><h3>사진 동의가 필요합니다</h3>' +
+    '<div class="sm muted" style="margin-bottom:10px">' + esc(s.name) + ' (' + s.no + ') 수련생은 <b>사진 촬영·활용 동의</b>가 꺼져 있습니다. 보호자 동의를 받은 뒤 켜 주세요. 동의 없이 찍은 사진은 키오스크 얼굴 카드에 쓰지 않습니다.</div>' +
+    '<div class="row2"><button type="button" class="btn ghost" data-close="1">취소</button>' +
+    '<button type="button" class="btn solid" data-consentsave="' + s.no + '">보호자 동의 확인 · 켜기</button></div>');
+}
+function grantPhotoConsent(no){
+  const s = BY_NO[no]; if(!s) return;
+  const reg = regAll(); const cur = profileOf(s); const now = new Date().toISOString(); const by = staffActor();
+  const p = Object.assign({}, cur, { consent_photo: 1, updated_at: now, updated_by: by, history: (cur.history || []).slice() });
+  p.history.push({ at: now, by: by, action: "사진 동의 켬", fields: ["사진 동의"] });
+  if(p.history.length > PROFILE_HISTORY_MAX) p.history = p.history.slice(-PROFILE_HISTORY_MAX);
+  reg[no] = p; LS.set(PROFILE_KEY, reg); applyProfileToStudent(s, p);
+  closeSheet(); toast("사진 동의를 켜고 기록했습니다");
+  openCameraSheet(s);
+}
+function cameraSheetHtml(s){
+  return '<div class="grab"></div>' +
+    '<h3>📷 얼굴 사진 촬영 <span class="muted sm">' + esc(s.name) + ' · ' + s.no + '</span></h3>' +
+    '<div class="sm muted" style="margin-bottom:10px">촬영하면 160×160 JPEG(25KB 이하)로 줄여 이 기기에 저장되고 키오스크 얼굴 카드에 바로 반영됩니다. 자동 얼굴인식은 하지 않습니다.</div>' +
+    '<div class="cam-stage" id="camStage"><video id="camVideo" playsinline autoplay muted></video><div class="cam-hint" id="camHint">카메라 준비 중…</div></div>' +
+    '<div class="cam-tools" id="camTools">' +
+      '<button type="button" class="btn solid" data-camshoot="1" id="camShootBtn">📸 촬영</button>' +
+      '<button type="button" class="btn" data-camretake="1" id="camRetakeBtn" style="display:none">다시 찍기</button>' +
+      '<button type="button" class="btn solid" data-camsave="1" id="camSaveBtn" style="display:none">저장</button>' +
+    '</div>' +
+    '<div id="camFallback" style="display:none">' +
+      '<label class="csv-drop" for="camFile">📷 기기 카메라로 촬영 · 사진 선택</label>' +
+      '<input type="file" id="camFile" accept="image/*" capture="user" style="display:none">' +
+    '</div>' +
+    '<div class="tiny muted" id="camMeta" style="text-align:center;margin-bottom:8px"></div>' +
+    '<div class="row2" style="margin-top:6px">' +
+      '<button type="button" class="btn red sm" data-camdelete="1">사진 삭제</button>' +
+      '<button type="button" class="btn ghost sm" data-close="1">닫기</button>' +
+    '</div>';
+}
+function openCameraSheet(s){
+  CAM = { no: s.no, stream: null, shot: "", kb: 0, fallback: false, delArmed: false };
+  openSheetHtml(cameraSheetHtml(s));
+  startCamera();
+}
+function startCamera(){
+  if(!CAM.no) return;
+  const md = (typeof navigator !== "undefined" && navigator.mediaDevices) ? navigator.mediaDevices : null;
+  if(!md || !md.getUserMedia){ camFallback("이 화면에서는 실시간 카메라를 열 수 없습니다. 아래 버튼으로 기기 카메라를 열어 찍으세요."); return; }
+  md.getUserMedia({ audio: false, video: { facingMode: "user", width: { ideal: 720 }, height: { ideal: 720 } } })
+    .then(function(stream){
+      if(!CAM.no){ try { stream.getTracks().forEach(function(t){ t.stop(); }); } catch(e){} return; }
+      CAM.stream = stream;
+      const v = document.getElementById("camVideo");
+      if(!v){ stopCam(); return; }
+      try { v.srcObject = stream; } catch(e){}
+      const pl = v.play ? v.play() : null;
+      if(pl && pl.catch) pl.catch(function(){});
+      camHint("");
+      const f = document.getElementById("camFallback"); if(f) f.style.display = "none";
+    })
+    .catch(function(err){
+      camFallback("카메라를 열 수 없습니다 (" + ((err && (err.name || err.message)) || "권한 거부") + "). 아래 버튼으로 기기 카메라를 열거나 사진을 고르세요.");
+    });
+}
+function camFallback(msg){
+  CAM.fallback = true;
+  camHint(msg);
+  const f = document.getElementById("camFallback"); if(f) f.style.display = "block";
+  const sb = document.getElementById("camShootBtn"); if(sb) sb.style.display = "none";
+}
+function jpegBytesOf(u){ return Math.round((u.length - u.indexOf(",") - 1) * 3 / 4); }
+function canvasToFace(cv, maxKB){
+  let q = 0.86, out = cv.toDataURL("image/jpeg", q);
+  while(jpegBytesOf(out) > maxKB * 1024 && q > 0.34){ q -= 0.06; out = cv.toDataURL("image/jpeg", q); }
+  return { data: out, kb: Math.round(jpegBytesOf(out) / 1024 * 10) / 10 };
+}
+function drawFaceSource(img, sw, sh){
+  const S = 160;
+  const cv = document.createElement("canvas"); cv.width = S; cv.height = S;
+  const g = cv.getContext("2d");
+  g.fillStyle = "#FFFDF8"; g.fillRect(0, 0, S, S);
+  const side = Math.min(sw, sh) || S;
+  g.drawImage(img, Math.max(0, (sw - side) / 2), Math.max(0, (sh - side) / 2), side, side, 0, 0, S, S);
+  return canvasToFace(cv, 25);
+}
+function camShoot(){
+  const v = document.getElementById("camVideo");
+  if(CAM.fallback || !v || !v.videoWidth){ toast("카메라 화면이 준비되지 않았습니다"); return; }
+  const w = v.videoWidth, h = v.videoHeight, side = Math.min(w, h);
+  const cv = document.createElement("canvas"); cv.width = 160; cv.height = 160;
+  const g = cv.getContext("2d");
+  g.fillStyle = "#FFFDF8"; g.fillRect(0, 0, 160, 160);
+  g.drawImage(v, (w - side) / 2, (h - side) / 2, side, side, 0, 0, 160, 160);
+  camShowShot(canvasToFace(cv, 25));
+}
+function camShowShot(r){
+  CAM.shot = r.data; CAM.kb = r.kb;
+  const st = document.getElementById("camStage");
+  if(st) st.innerHTML = '<img src="' + r.data + '" alt="촬영한 사진">';
+  const sb = document.getElementById("camShootBtn"); if(sb) sb.style.display = "none";
+  const rb = document.getElementById("camRetakeBtn"); if(rb) rb.style.display = "";
+  const sv = document.getElementById("camSaveBtn"); if(sv) sv.style.display = "";
+  const meta = document.getElementById("camMeta");
+  if(meta) meta.textContent = "160×160 JPEG · " + Number(r.kb).toFixed(1) + "KB · 저장을 누르면 카드에 반영";
+  stopCam();
+}
+function camRetake(){
+  CAM.shot = ""; CAM.kb = 0;
+  const st = document.getElementById("camStage");
+  if(st) st.innerHTML = '<video id="camVideo" playsinline autoplay muted></video><div class="cam-hint" id="camHint"></div>';
+  const sb = document.getElementById("camShootBtn"); if(sb) sb.style.display = CAM.fallback ? "none" : "";
+  const rb = document.getElementById("camRetakeBtn"); if(rb) rb.style.display = "none";
+  const sv = document.getElementById("camSaveBtn"); if(sv) sv.style.display = "none";
+  const meta = document.getElementById("camMeta"); if(meta) meta.textContent = "";
+  if(!CAM.fallback) startCamera();
+}
+function camFromFile(file){
+  if(!file) return;
+  const fr = new FileReader();
+  fr.onload = function(){
+    const img = new Image();
+    img.onload = function(){
+      const w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+      camShowShot(drawFaceSource(img, w, h));
+    };
+    img.onerror = function(){ toast("이미지를 열지 못했습니다"); };
+    img.src = String(fr.result || "");
+  };
+  fr.onerror = function(){ toast("파일을 읽지 못했습니다"); };
+  fr.readAsDataURL(file);
+}
+function photoHistoryPush(no, action){
+  const s = BY_NO[no]; if(!s) return null;
+  const reg = regAll(); const cur = profileOf(s); const now = new Date().toISOString(); const by = staffActor();
+  const p = Object.assign({}, cur, { updated_at: now, updated_by: by, history: (cur.history || []).slice() });
+  p.history.push({ at: now, by: by, action: action, fields: ["사진 (키오스크)"] });
+  if(p.history.length > PROFILE_HISTORY_MAX) p.history = p.history.slice(-PROFILE_HISTORY_MAX);
+  reg[no] = p; LS.set(PROFILE_KEY, reg); applyProfileToStudent(s, p);
+  return s;
+}
+function camSave(){
+  const no = CAM.no, s = BY_NO[no];
+  if(!s || !CAM.shot) return toast("먼저 사진을 찍으세요");
+  setPhoto(no, CAM.shot);
+  photoHistoryPush(no, "얼굴 사진 등록");
+  const kb = CAM.kb;
+  stopCam(); closeSheet();
+  const y = window.scrollY; renderScreen(); try { window.scrollTo(0, y); } catch(e){}
+  CAM.no = ""; CAM.shot = "";
+  toast(s.name + " 얼굴 사진 저장 · " + Number(kb).toFixed(1) + "KB");
+  if(SYNC.hasPin()){ try { SYNC.syncNow(); } catch(e){} }
+}
+function camDelete(){
+  const no = CAM.no, s = BY_NO[no];
+  if(!s) return;
+  if(!CAM.delArmed){
+    CAM.delArmed = true;
+    const b = document.querySelector("[data-camdelete]");
+    if(b) b.textContent = "정말 삭제할까요?";
+    toast("한 번 더 누르면 사진을 지웁니다");
+    return;
+  }
+  setPhoto(no, "");
+  photoHistoryPush(no, "얼굴 사진 삭제");
+  stopCam(); closeSheet(); renderScreen();
+  toast(s.name + " 얼굴 사진을 지웠습니다");
+}
+function openPhotoPicker(){
+  if(!isStaffUnlocked("any")){ openStaffPin("any", "사진 등록", openPhotoPicker); return; }
+  const cls = UI.kioskCls || "all";
+  const list = (cls === "all" ? STUDENTS : ofClass(cls)).filter(isActive).filter(canManageStudent);
+  const miss = list.filter(function(s){ return !photoOf(s); });
+  const rows = list.map(function(s){
+    const p = profileOf(s); const has = !!photoOf(s);
+    return '<div class="roster-row" data-photoone="' + s.no + '">' +
+      '<span class="sno">' + s.no + '</span>' +
+      '<div class="rmain"><div class="rname">' + esc(s.name) + '</div>' +
+      '<div class="rsub">' + esc(clsName(s.cls)) + ' · ' + (has ? '사진 있음' : '사진 없음') + (p.consent_photo ? ' · 사진 동의' : ' · 동의 없음') + '</div></div>' +
+      '<button type="button" class="btn sm solid" data-photoone="' + s.no + '">📷 촬영</button></div>';
+  }).join("");
+  openSheetHtml('<div class="grab"></div><h3>📷 키오스크 사진 등록</h3>' +
+    '<div class="sm muted" style="margin-bottom:8px">사진이 없는 수련생 ' + miss.length + '명 · 찍은 사진은 얼굴 카드에 바로 들어갑니다. 자동 얼굴인식은 하지 않습니다.</div>' +
+    '<div class="roster-list" style="max-height:420px;overflow:auto">' + (rows || '<div class="empty"><b>대상이 없습니다</b>반을 골라 보세요.</div>') + '</div>' +
+    '<button type="button" class="btn ghost" data-close="1" style="width:100%;margin-top:10px">닫기</button>');
+}
+
 /* ═══ 수련생 명단 · 신규 등록 · 정보 수정 (2026-12-16) ═══ */
 function rosterCard(){
   const activeN = STUDENTS.filter(isActive).length;
@@ -2332,7 +2759,7 @@ function rosterCard(){
       '<div class="rsub">' + esc(sub.join(" · ")) + '</div></div>' +
       (on ? '' : '<span class="badge-off">퇴원</span>') +
       beltChip(beltOf(s)) +
-      '<button type="button" class="btn sm" data-studentedit="' + s.no + '">정보 수정</button>' +
+      (canManageStudent(s) ? '<button type="button" class="btn sm" data-studentedit="' + s.no + '">정보 수정</button>' : '<span class="pill">담당 반 아님</span>') +
     '</div>';
   }).join("");
   return '' +
@@ -2343,11 +2770,11 @@ function rosterCard(){
       '<button type="button" class="btn solid sm" data-studentadd="1" style="flex:0 0 auto;white-space:nowrap">+ 신규 수련생</button>' +
     '</div>' +
     '<div class="roster-list" style="max-height:440px;overflow:auto">' + (rows || '<div class="empty"><b>수련생이 없습니다</b>+ 신규 수련생으로 등록하세요.</div>') + '</div>' +
-    '<div class="tiny muted" style="margin-top:8px">보호자 연락처는 목록·상세에서 마스킹 표시되며 클라우드 시트에는 저장하지 않습니다.</div>' +
+    '<div class="tiny muted" style="margin-top:8px">보호자 연락처는 목록·상세에서 마스킹(••••) 표시됩니다. 전체 번호는 대표 PIN으로 열고, 클라우드 시트 저장은 ' + (shareParentPhone() ? '<b>켜짐</b>' : '기본으로 꺼짐(이 기기에만)') + '입니다.</div>' +
   '</div>';
 }
 function classOptionsHtml(sel){
-  return CLASSES.map(function(c){
+  return CLASSES.filter(function(c){ return canManageClass(c.id); }).map(function(c){
     return '<option value="' + c.id + '"' + (c.id === sel ? ' selected' : '') + '>' + esc(c.tab || c.name) + '</option>';
   }).join("");
 }
@@ -2363,11 +2790,12 @@ function langOptionsHtml(sel){
 function openStudentForm(no){
   const isEdit = !!no && !!BY_NO[no];
   const s = isEdit ? BY_NO[no] : null;
+  if(isEdit && !canManageStudent(s)){ toast(s.name + " 님은 담당 반이 아닙니다 (대표 권한으로만 수정)"); return; }
   const p = s ? profileOf(s) : {
-    no: suggestFreeNo(), name: "", name_en: "", cls: "junior", joined: todayISO(), belt: "WHITE",
+    no: suggestFreeNo(), name: "", name_en: "", cls: (canManageClass("junior") ? "junior" : coachClasses()[0]), joined: todayISO(), belt: "WHITE",
     fee_start: todayISO(), fee_end: addMonth(todayISO(), 1), fee_amount: clsFee("junior") || "",
     birth: "", guardian_name: "", guardian_phone: "", guardian_lang: "English",
-    consent_notice: 1, consent_photo: 1, memo: "", active: 1, history: [], updated_at: "", updated_by: ""
+    consent_notice: 1, consent_photo: 1, consent_whatsapp: 1, memo: "", active: 1, history: [], updated_at: "", updated_by: ""
   };
   if(!isEdit && (p.fee_amount === "" || p.fee_amount == null) && clsFee(p.cls)) p.fee_amount = clsFee(p.cls);
   if(isEdit){
@@ -2414,9 +2842,14 @@ function openStudentForm(no){
   '<div class="form-sec-title">보호자 · 동의</div>' +
   '<div class="row2"><div class="field"><label>보호자 이름 (선택)</label><input id="stGuardianName" value="' + esc(p.guardian_name || "") + '" autocomplete="off"></div>' +
   '<div class="field"><label>보호자 언어</label><select id="stGuardianLang">' + langOptionsHtml(p.guardian_lang || "English") + '</select></div></div>' +
-  '<div class="field"><label>보호자 WhatsApp 번호 (선택 · 마스킹 표시 · 시트 비저장)</label><input id="stGuardianPhone" type="tel" value="' + esc(p.guardian_phone || "") + '" placeholder="+974 5555 1234" autocomplete="off"></div>' +
-  (p.guardian_phone ? '<div class="tiny muted" style="margin:-4px 0 8px">표시용 마스킹: ' + esc(maskPhone(p.guardian_phone)) + '</div>' : '') +
+  '<div class="field"><label>보호자 WhatsApp·전화번호 (선택 · 마스킹 표시)</label>' +
+    '<div class="phone-lock" id="stPhoneBox">' +
+      '<input id="stGuardianPhone" type="tel" value="' + esc(p.guardian_phone ? maskPhone(p.guardian_phone) : "") + '" placeholder="+974 5555 1234" autocomplete="off" readonly data-locked="1">' +
+      '<button type="button" class="btn sm" data-phoneunlock="1">🔒 보기·수정</button>' +
+    '</div></div>' +
+  '<div class="tiny muted" style="margin:-4px 0 8px" id="stPhoneNote">' + (p.guardian_phone ? '저장된 번호 ' + esc(maskPhone(p.guardian_phone)) + ' · ' : '') + '전체 번호 보기·수정은 대표 PIN이 필요합니다 · ' + (shareParentPhone() ? '클라우드에도 저장(켜짐)' : '이 기기에만 저장') + '</div>' +
   '<div class="check-row"><label class="check"><input type="checkbox" id="stConsentNotice"' + (p.consent_notice ? ' checked' : '') + '> 알림(공지·메모) 수신 동의</label>' +
+  '<label class="check"><input type="checkbox" id="stConsentWhatsapp"' + (p.consent_whatsapp ? ' checked' : '') + '> WhatsApp 알림 수신 동의</label>' +
   '<label class="check"><input type="checkbox" id="stConsentPhoto"' + (p.consent_photo ? ' checked' : '') + '> 사진 촬영·활용 동의</label></div>' +
   '<div class="field"><label>메모 (선택)</label><textarea id="stMemo" rows="2" placeholder="예: 발차기 자세 교정 중">' + esc(p.memo || "") + '</textarea></div>' +
   '<div class="field"><label>상태</label><select id="stActive"><option value="1"' + (p.active ? ' selected' : '') + '>재원 (active = 1)</option><option value="0"' + (!p.active ? ' selected' : '') + '>퇴원 (active = 0 · 키오스크 출석 비활성)</option></select></div>' +
@@ -2433,6 +2866,7 @@ function openStudentForm(no){
     if(amtEl && !amtEl.value) amtEl.value = clsFee(clsEl.value) || "";
   });
   /* 얼굴 사진: 선택/촬영 → 160×160 JPEG로 줄여 초안에 보관, 저장 시 반영 */
+  window.__stGuardianPhoneFull = p.guardian_phone || "";
   stPhotoDraft = { no: p.no, data: photoOf(p.no), changed: false };
   const pf = document.getElementById("stPhotoFile");
   if(pf) pf.addEventListener("change", function(){
@@ -2486,11 +2920,15 @@ function saveStudentForm(dupConfirmed){
   const fee_amount_raw = studentFormVal("stFeeAmount").trim();
   const birth = studentFormVal("stBirth");
   const guardian_name = studentFormVal("stGuardianName").trim();
-  const guardian_phone = studentFormVal("stGuardianPhone").trim();
+  const phoneEl = document.getElementById("stGuardianPhone");
+  const phoneLocked = !phoneEl || phoneEl.getAttribute("data-locked") === "1";
+  const guardian_phone = phoneLocked ? String(window.__stGuardianPhoneFull || "") : String(phoneEl.value || "").trim();
   const guardian_lang = studentFormVal("stGuardianLang");
   const cnEl = document.getElementById("stConsentNotice");
+  const cwEl = document.getElementById("stConsentWhatsapp");
   const cpEl = document.getElementById("stConsentPhoto");
   const consent_notice = cnEl && cnEl.checked ? 1 : 0;
+  const consent_whatsapp = cwEl && cwEl.checked ? 1 : 0;
   const consent_photo = cpEl && cpEl.checked ? 1 : 0;
   const memo = studentFormVal("stMemo").trim();
   const active = studentFormVal("stActive") === "0" ? 0 : 1;
@@ -2527,7 +2965,7 @@ function saveStudentForm(dupConfirmed){
   }
 
   const now = new Date().toISOString();
-  const by = UI.role === "coach" ? "사범" : "대표";
+  const by = staffActor();
   const reg = regAll();
   const oldS = mode === "edit" ? BY_NO[editing] : null;
   const oldP = oldS ? profileOf(oldS) : null;
@@ -2535,13 +2973,13 @@ function saveStudentForm(dupConfirmed){
     no: no, name: name, name_en: name_en, cls: cls, joined: joined, belt: belt,
     fee_start: fee_start, fee_end: fee_end, fee_amount: fee_amount_raw === "" ? "" : Number(fee_amount_raw),
     birth: birth, guardian_name: guardian_name, guardian_phone: guardian_phone, guardian_lang: guardian_lang,
-    consent_notice: consent_notice, consent_photo: consent_photo, memo: memo, active: active,
+    consent_notice: consent_notice, consent_whatsapp: consent_whatsapp, consent_photo: consent_photo, memo: memo, active: active,
     created_at: oldP ? (oldP.created_at || now) : now,
     updated_at: now, updated_by: by,
     history: (oldP && Array.isArray(oldP.history)) ? oldP.history.slice() : [],
     custom: oldP ? !!oldP.custom : true
   };
-  const labels = { name:"이름", name_en:"영문명", cls:"반", joined:"입회일", belt:"현재 띠", fee_start:"수강료 시작일", fee_end:"수강료 만료일", fee_amount:"수강료 금액", birth:"생년월일", guardian_name:"보호자 이름", guardian_phone:"보호자 연락처", guardian_lang:"보호자 언어", consent_notice:"알림 동의", consent_photo:"사진 동의", memo:"메모", active:"상태" };
+  const labels = { name:"이름", name_en:"영문명", cls:"반", joined:"입회일", belt:"현재 띠", fee_start:"수강료 시작일", fee_end:"수강료 만료일", fee_amount:"수강료 금액", birth:"생년월일", guardian_name:"보호자 이름", guardian_phone:"보호자 연락처", guardian_lang:"보호자 언어", consent_notice:"알림 동의", consent_whatsapp:"WhatsApp 동의", consent_photo:"사진 동의", memo:"메모", active:"상태" };
   const changed = [];
   if(oldP){
     Object.keys(labels).forEach(function(k){
@@ -3037,17 +3475,21 @@ function readFileText(file, cb){
 }
 
 /* ── 명단 CSV 내보내기 ───────────────────── */
-function csvRosterRows(){
-  const rows = [["고유번호","이름","영문명","반","반ID","띠","입회일","수강료시작","수강료만료","수강료금액","상태"]];
+function csvRosterRows(withSensitive){
+  let head = ["고유번호","이름","영문명","반","반ID","띠","입회일","수강료시작","수강료만료","수강료금액","상태"];
+  if(withSensitive) head = head.concat(["보호자명","보호자연락처","사진동의","WhatsApp동의","생년월일"]);
+  const rows = [head];
   STUDENTS.forEach(function(s){
     const p = profileOf(s);
     const c = CLS_BY_ID[s.cls];
-    rows.push([
+    const line = [
       s.no, s.name, p.name_en || "", c ? (c.tab || c.name) : s.cls, s.cls, beltOf(s) || "",
       p.joined || "", p.fee_start || "", p.fee_end || "",
       (p.fee_amount === "" || p.fee_amount === null || p.fee_amount === undefined) ? "" : p.fee_amount,
       isActive(s) ? "재원" : "퇴원"
-    ]);
+    ];
+    if(withSensitive) line.push(p.guardian_name || "", p.guardian_phone || "", p.consent_photo ? "Y" : "", p.consent_whatsapp ? "Y" : "", p.birth || "");
+    rows.push(line);
   });
   return rows;
 }
@@ -3089,6 +3531,10 @@ function csvAction(kind){
   const d = CSV_DATE || UI.attDate || todayISO();
   if(kind === "roster"){
     downloadText("KXT_명단_" + todayISO() + ".csv", toCsvText(csvRosterRows()));
+    return;
+  }
+  if(kind === "rosterphone"){
+    downloadText("KXT_명단_보호자포함_" + todayISO() + ".csv", toCsvText(csvRosterRows(true)));
     return;
   }
   if(kind === "attdate"){
@@ -3341,15 +3787,39 @@ function applyAttCsv(){
 }
 
 /* ── CSV 화면 ────────────────────────────── */
+function staffCardHtml(){
+  const pins = staffPins();
+  const u = staffUnlock();
+  const cc = coachClasses();
+  return '<div class="card tight" id="staffCard">' +
+    '<div class="card-h"><h3>직원 PIN · 권한</h3><span class="meta">' + APP_VERSION + (u ? ' · ' + (u.role === 'ceo' ? '대표' : '사범') + ' 열림' : ' · 잠김') + '</span></div>' +
+    '<div class="sm muted" style="margin-bottom:8px">키오스크 사진 촬영과 보호자 연락처 확인에 쓰는 <b>이 기기 전용</b> PIN입니다. 시트·클라우드로 보내지 않습니다.</div>' +
+    '<div class="row2" style="margin-bottom:8px">' +
+      '<button type="button" class="btn sm' + (pins.ceo ? '' : ' solid') + '" data-staffpin="ceo">대표 PIN ' + (pins.ceo ? '변경' : '정하기') + '</button>' +
+      '<button type="button" class="btn sm' + (pins.coach ? '' : ' solid') + '" data-staffpin="coach">사범 PIN ' + (pins.coach ? '변경' : '정하기') + '</button>' +
+    '</div>' +
+    '<div class="tiny muted" style="margin-bottom:6px">사범 담당 반 — 사범은 이 반 수련생만 수정·촬영할 수 있습니다' + (cc.length === CLASSES.length ? ' (지금은 전체)' : '') + '</div>' +
+    '<div class="chips">' + CLASSES.map(function(c){
+      return '<button type="button" class="chip" data-coachcls="' + c.id + '" aria-pressed="' + (cc.indexOf(c.id) >= 0) + '">' + esc(c.tab || c.name) + '</button>';
+    }).join("") + '</div>' +
+    '<label class="check" style="margin-top:10px"><input type="checkbox" id="privacyPhoneSync" data-phonesync="1"' + (shareParentPhone() ? ' checked' : '') + '> 보호자 연락처를 클라우드(시트)에도 저장 <span class="tiny muted">— 기본은 이 기기에만</span></label>' +
+    '<div class="row2" style="margin-top:9px">' +
+      '<button type="button" class="btn sm ghost" data-stafflock="1">지금 잠그기</button>' +
+      '<button type="button" class="btn sm" data-csvphone="1">보호자 연락처 포함 CSV (대표 PIN)</button>' +
+    '</div>' +
+    '<div class="tiny muted" style="margin-top:9px">' + APP_VERSION + ' · 2026-12-17 · 자동 얼굴인식 없음 · 사진은 이 기기에만 저장</div>' +
+  '</div>';
+}
 function renderCsv(){
   const d = CSV_DATE || UI.attDate || todayISO();
   const m = CSV_MONTH || d.slice(0, 7);
   const sessions = monthSessions(m).length;
   const html = '' +
-  '<div class="sec-head"><div><span class="eyebrow">CSV · Backup</span><h2>CSV 가져오기 · 내보내기</h2></div><span class="tiny muted">UTF-8 BOM</span></div>' +
+  '<div class="sec-head"><div><span class="eyebrow">CSV · Backup</span><h2>CSV 가져오기 · 내보내기</h2></div><span class="tiny muted">UTF-8 BOM · ' + APP_VERSION + '</span></div>' +
+  staffCardHtml() +
   '<div class="card tight">' +
     '<div class="card-h"><h3>수련생 명단 내보내기</h3><span class="meta">' + STUDENTS.length + ' rows</span></div>' +
-    '<div class="sm muted" style="margin-bottom:9px">고유번호·이름·영문명·반·띠·입회일·수강료 시작/만료/금액·상태만 담습니다. 보호자 연락처·생년월일은 빠집니다.</div>' +
+    '<div class="sm muted" style="margin-bottom:9px">기본 내보내기는 고유번호·이름·영문명·반·띠·입회일·수강료 시작/만료/금액·상태만 담습니다. <b>보호자 연락처·생년월일 등 민감정보는 빠집니다.</b></div>' +
     '<button type="button" class="btn solid" data-csv="roster" style="width:100%">명단 CSV 내려받기</button>' +
   '</div>' +
   '<div class="card tight">' +
@@ -3384,6 +3854,9 @@ document.addEventListener("click", function(e){
   const t = e.target;
   const hit = function(sel){ return t.closest(sel); };
   let n;
+
+  /* v1.9 — 사진 촬영 배지가 출석 클릭으로 새지 않게 먼저 처리 */
+  if((n = hit("[data-photoone]"))){ openPhotoCapture(n.getAttribute("data-photoone")); return; }
 
   if((n = hit("[data-face]"))){ kioskCheck(n.getAttribute("data-face")); return; }
 
@@ -3464,6 +3937,241 @@ document.addEventListener("input", function(e){
   }
 });
 
+/* ═══════════════════════════════════════════════════════════
+   원격 버전 확인 · 자동 업데이트 (2026-12-17 v1.9)
+   · 웹(GitHub Pages·드라이브): /exec?action=ui 를 직접 fetch
+   · 폰 미니앱: 같은 출처의 백엔드 api/ui 가 /exec 를 대신 불러 준다(CSP: 외부 fetch 차단)
+   · 무한 리로드 방지: ① 더 높은 버전만 ② 세션 적용 표시 ③ kxt.remote.applied 해시 기록
+   ═══════════════════════════════════════════════════════════ */
+const REMOTE_UI = { state: "idle", version: "", hash: "", build: "", at: "", error: "", checked_at: "" };
+let REMOTE_CHECKING = false;
+function cmpVer(a, b){
+  function pv(v){ return String(v || "0").replace(/[^0-9.]/g, "").split(".").map(function(x){ return parseInt(x, 10) || 0; }); }
+  const x = pv(a), y = pv(b);
+  for(let i = 0; i < Math.max(x.length, y.length); i++){
+    const p = x[i] || 0, q = y[i] || 0;
+    if(p > q) return 1;
+    if(p < q) return -1;
+  }
+  return 0;
+}
+function verStatusText(){
+  const map = { idle: "원격 확인 전", checking: "확인 중…", latest: "최신 상태", new: "새 버전 있음", updated: "업데이트 적용됨", offline: "오프라인 · 내장 버전으로 동작" };
+  return map[REMOTE_UI.state] || "—";
+}
+function updateVerBadge(){
+  const b = document.getElementById("verBtn");
+  if(!b) return;
+  let txt = APP_VERSION;
+  if(REMOTE_UI.state === "checking") txt = APP_VERSION + " · 확인 중";
+  else if(REMOTE_UI.state === "updated") txt = REMOTE_UI.version || APP_VERSION;
+  else if(REMOTE_UI.state === "latest") txt = APP_VERSION + " · 최신";
+  else if(REMOTE_UI.state === "new") txt = APP_VERSION + " → " + REMOTE_UI.version;
+  else if(REMOTE_UI.state === "offline") txt = APP_VERSION + " · 오프라인";
+  b.textContent = txt;
+  b.setAttribute("data-state", REMOTE_UI.state);
+  b.title = "앱 버전 " + APP_VERSION + (REMOTE_UI.version ? " · 원격 " + REMOTE_UI.version + " (" + verStatusText() + ")" : " · 누르면 업데이트 확인");
+}
+async function fetchUiBundle(url, versionOnly){
+  if(SYNC.isMiniApp()){
+    const q = "api/ui?url=" + encodeURIComponent(url) + (versionOnly ? "&version_only=1" : "") + "&_t=" + Date.now();
+    const res = await fetch(q, { cache: "no-store" });
+    return await res.json();
+  }
+  const sep = url.indexOf("?") >= 0 ? "&" : "?";
+  const target = url + sep + (versionOnly ? "action=version" : "action=ui") + "&_t=" + Date.now();
+  const res = await fetch(target, { cache: "no-store", mode: "cors" });
+  return await res.json();
+}
+async function checkRemoteUi(auto){
+  const url = SYNC.getUrl();
+  if(!url || !/^https?:\/\//.test(url)){ REMOTE_UI.state = "idle"; updateVerBadge(); return null; }
+  if(REMOTE_CHECKING) return null;
+  REMOTE_CHECKING = true;
+  REMOTE_UI.state = "checking"; updateVerBadge();
+  try {
+    const data = await fetchUiBundle(url, true);
+    if(!data || !data.ok) throw new Error((data && data.error) || "no_ok");
+    REMOTE_UI.version = String(data.version || "");
+    REMOTE_UI.hash = String(data.hash || "");
+    REMOTE_UI.build = String(data.build || "");
+    REMOTE_UI.at = String(data.at || "");
+    REMOTE_UI.checked_at = new Date().toISOString();
+    REMOTE_UI.error = "";
+    const c = cmpVer(REMOTE_UI.version, APP_VERSION);
+    const applied = LS.rawGet("kxt.remote.applied", null);
+    const sameApplied = !!(applied && applied.version === REMOTE_UI.version && applied.hash === REMOTE_UI.hash && REMOTE_UI.hash);
+    const wantHashSwap = (!auto || !SYNC.isMiniApp()) && !!REMOTE_UI.hash && !sameApplied;
+    if(c > 0){
+      REMOTE_UI.state = "new";
+      updateVerBadge();
+      const full = await fetchUiBundle(url, false);
+      if(full && full.ok && full.html){ applyUiBundle(full); }
+      else { REMOTE_UI.state = "new"; }
+    } else if(c === 0 && wantHashSwap){
+      const full = await fetchUiBundle(url, false);
+      if(full && full.ok && full.html){ applyUiBundle(full); }
+      else { REMOTE_UI.state = "latest"; }
+    } else {
+      REMOTE_UI.state = "latest";
+    }
+  } catch(e){
+    REMOTE_UI.state = "offline";
+    REMOTE_UI.error = String((e && e.message) || e);
+  } finally {
+    REMOTE_CHECKING = false;
+    updateVerBadge();
+    if(UI.screen === "data") renderScreen();
+  }
+  return REMOTE_UI;
+}
+function applyUiBundle(data, manual){
+  try {
+    const html = String((data && data.html) || "");
+    if(html.length < 5000 || html.indexOf("<html") < 0 || html.indexOf("K.X.T") < 0) return false;
+    const mark = { version: String(data.version || ""), hash: String(data.hash || ""), at: new Date().toISOString() };
+    const prev = LS.rawGet("kxt.remote.applied", null);
+    if(prev && prev.version === mark.version && prev.hash === mark.hash && !manual) return false;
+    LS.rawSet("kxt.bundle", { version: mark.version, hash: mark.hash, html: html, at: mark.at });
+    LS.rawSet("kxt.remote.applied", mark);
+    try { sessionStorage.setItem("kxt.boot.notice", mark.version); } catch(e){}
+    REMOTE_UI.state = "updated";
+    updateVerBadge();
+    /* 세션당 1회만 다시 열린다 — 로더가 실패해도 루프가 나지 않게 */
+    let prevReload = "";
+    try { prevReload = sessionStorage.getItem("kxt.reloaded") || ""; } catch(e){}
+    const reloadMark = mark.version + "|" + mark.hash;
+    if(prevReload === reloadMark){
+      toast("새 버전(" + mark.version + ")을 저장했습니다 · 다음에 열 때 적용됩니다");
+      return false;
+    }
+    try { sessionStorage.setItem("kxt.reloaded", reloadMark); } catch(e){}
+    toast("새 버전(" + mark.version + ")으로 자동 업데이트되었습니다");
+    setTimeout(function(){ try { location.reload(); } catch(e){} }, 800);
+    return true;
+  } catch(e){ return false; }
+}
+function openVersionSheet(){
+  const rows = [
+    ["지금 실행 중", APP_VERSION + " · " + APP_BUILD],
+    ["원격(Apps Script)", REMOTE_UI.version ? REMOTE_UI.version + (REMOTE_UI.build ? " · " + REMOTE_UI.build : "") : "확인 전/없음"],
+    ["상태", verStatusText()],
+    ["마지막 확인", REMOTE_UI.checked_at ? REMOTE_UI.checked_at.slice(0, 19).replace("T", " ") : "—"]
+  ];
+  openSheetHtml('<div class="grab"></div><h3>버전 · 자동 업데이트</h3>' +
+    '<div class="sm muted" style="margin-bottom:10px">앱을 열 때마다 ☁️ 서버(/exec)에 최신 화면이 있는지 물어봅니다. 더 새 버전이면 이 기기에 저장해 바로 적용하고, 안 되면 내장 버전으로 그대로 동작합니다.</div>' +
+    '<div class="wa-box" style="margin-bottom:10px">' + rows.map(function(r){ return '<div><b>' + esc(r[0]) + '</b> · ' + esc(r[1]) + '</div>'; }).join("") + '</div>' +
+    (REMOTE_UI.error ? '<div class="tiny muted" style="margin-bottom:8px">원격 오류: ' + esc(REMOTE_UI.error) + '</div>' : '') +
+    '<div class="row2"><button type="button" class="btn solid" data-updcheck="1">업데이트 확인</button>' +
+    '<button type="button" class="btn" data-updapply="1">지금 적용</button></div>' +
+    '<button type="button" class="btn ghost" data-close="1" style="width:100%;margin-top:8px">닫기</button>');
+}
+
+/* ═══ v1.9 이벤트: 직원 PIN · 촬영 · 보호자 연락처 잠금 ═══ */
+function unlockPhoneField(){
+  const box = document.getElementById("stPhoneBox");
+  if(!box) return;
+  if(!staffPins().ceo){ toast("먼저 CSV 화면에서 대표 PIN을 정하세요"); return; }
+  box.innerHTML = '<input id="stPhonePin" type="password" inputmode="numeric" maxlength="4" placeholder="대표 PIN 4자리"><button type="button" class="btn sm solid" data-phonepinok="1">확인</button>';
+  const el = document.getElementById("stPhonePin");
+  if(el) setTimeout(function(){ try { el.focus(); } catch(e){} }, 60);
+}
+function checkPhonePin(){
+  const el = document.getElementById("stPhonePin");
+  const pin = el ? String(el.value || "").replace(/\D/g, "") : "";
+  if(!checkStaffPin("ceo", pin)){ toast("대표 PIN이 맞지 않습니다"); return; }
+  unlockStaff("ceo");
+  const full = String(window.__stGuardianPhoneFull || "");
+  const box = document.getElementById("stPhoneBox");
+  if(box) box.innerHTML = '<input id="stGuardianPhone" type="tel" value="' + esc(full) + '" placeholder="+974 5555 1234" autocomplete="off"><button type="button" class="btn sm ghost" data-phonelockback="1">가리기</button>';
+  const note = document.getElementById("stPhoneNote");
+  if(note) note.textContent = "전체 번호 표시 중 (대표 PIN 확인) · 저장하면 반영";
+}
+function lockPhoneFieldBack(){
+  const full = String(window.__stGuardianPhoneFull || "");
+  const box = document.getElementById("stPhoneBox");
+  if(box) box.innerHTML = '<input id="stGuardianPhone" type="tel" value="' + esc(full ? maskPhone(full) : "") + '" autocomplete="off" readonly data-locked="1"><button type="button" class="btn sm" data-phoneunlock="1">🔒 보기·수정</button>';
+  const note = document.getElementById("stPhoneNote");
+  if(note) note.textContent = "번호를 다시 가렸습니다 · 저장해도 기존 번호가 유지됩니다";
+}
+document.addEventListener("click", function(e){
+  const t = e.target;
+  const hit = function(sel){ return t.closest(sel); };
+  let n;
+
+  if((n = hit("[data-photocap]"))){ openPhotoPicker(); return; }
+  if((n = hit("[data-verbtn]"))){ openVersionSheet(); return; }
+  if((n = hit("[data-updcheck]"))){ closeSheet(); toast("원격 버전을 확인합니다"); checkRemoteUi(false); return; }
+  if((n = hit("[data-updapply]"))){
+    const url = SYNC.getUrl();
+    if(!url){ toast("먼저 ☁️ 서버(/exec)를 연결하세요"); return; }
+    toast("최신 화면을 내려받습니다");
+    fetchUiBundle(url, false).then(function(d){
+      if(d && d.ok && d.html){ if(!applyUiBundle(d, true)) toast("지금 버전을 그대로 씁니다"); }
+      else toast("내려받지 못했습니다");
+    }).catch(function(){ toast("내려받지 못했습니다"); });
+    return;
+  }
+  if((n = hit("[data-pinsave]"))){ pinSaveAct(); return; }
+  if((n = hit("[data-pinverify]"))){ pinVerifyAct(); return; }
+  if((n = hit("[data-pinreset]"))){
+    const role = n.getAttribute("data-pinreset");
+    openPinSetup(role, (role === "coach" ? "사범" : "대표") + " PIN 새로 정하기", PIN_UI.back);
+    return;
+  }
+  if((n = hit("[data-staffpin]"))){
+    const role = n.getAttribute("data-staffpin");
+    const label = STAFF_ROLE_LABEL[role] || "직원";
+    if(staffPins()[role]) openStaffPin(role, label + " PIN 변경 · 현재 PIN", function(){ openPinSetup(role, "새 " + label + " PIN 정하기", null); });
+    else openPinSetup(role, label + " PIN 정하기", null);
+    return;
+  }
+  if((n = hit("[data-stafflock]"))){ staffLock(); toast("직원 PIN을 잠갔습니다"); renderScreen(); return; }
+  if((n = hit("[data-coachcls]"))){
+    const cid = n.getAttribute("data-coachcls");
+    const cur = coachClasses().slice();
+    const i = cur.indexOf(cid);
+    if(i >= 0){ if(cur.length <= 1){ toast("담당 반은 하나 이상 남겨야 합니다"); return; } cur.splice(i, 1); } else cur.push(cid);
+    setCoachClasses(cur); renderScreen(); toast("사범 담당 반을 바꿨습니다 (" + cur.length + "반)");
+    return;
+  }
+  if((n = hit("[data-csvphone]"))){
+    if(!isStaffUnlocked("ceo")) openStaffPin("ceo", "보호자 연락처 포함 내보내기", function(){ csvAction("rosterphone"); });
+    else csvAction("rosterphone");
+    return;
+  }
+  if((n = hit("[data-camshoot]"))){ camShoot(); return; }
+  if((n = hit("[data-camretake]"))){ camRetake(); return; }
+  if((n = hit("[data-camsave]"))){ camSave(); return; }
+  if((n = hit("[data-camdelete]"))){ camDelete(); return; }
+  if((n = hit("[data-consentsave]"))){ grantPhotoConsent(n.getAttribute("data-consentsave")); return; }
+  if((n = hit("[data-phoneunlock]"))){ unlockPhoneField(); return; }
+  if((n = hit("[data-phonepinok]"))){ checkPhonePin(); return; }
+  if((n = hit("[data-phonelockback]"))){ lockPhoneFieldBack(); return; }
+});
+document.addEventListener("change", function(e){
+  const t = e.target;
+  if(t.id === "camFile"){
+    const f = t.files && t.files[0];
+    if(f) camFromFile(f);
+    t.value = "";
+    return;
+  }
+  if(t.id === "privacyPhoneSync"){
+    if(t.checked && !shareParentPhone()){
+      t.checked = false;
+      openStaffPin("ceo", "보호자 연락처 클라우드 저장", function(){
+        setShareParentPhone(1); renderScreen();
+        toast("보호자 연락처를 시트에도 저장합니다 (동기화 시)");
+        if(SYNC.hasPin()){ try { SYNC.syncNow(); } catch(err){} }
+      });
+    } else if(!t.checked && shareParentPhone()){
+      setShareParentPhone(0); renderScreen(); toast("보호자 연락처를 이 기기에만 저장합니다");
+    }
+    return;
+  }
+});
+
 /* ═══ 시작 ═════════════════════════════════════ */
 function updatePinBanner(){
   const el = document.getElementById("pinWarn"); if(!el) return;
@@ -3493,9 +4201,11 @@ window.addEventListener("resize", function(){ clearTimeout(window.__wr); window.
         '<div class="field"><label>Apps Script 웹 앱 URL (/exec)</label><input id="shSyncUrl" type="url" placeholder="https://script.google.com/macros/s/.../exec" value="' + esc(curUrl) + '"></div>' +
         '<div class="field"><label>접속 PIN</label><input id="shSyncPin" type="password" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="PIN 입력" value="' + esc(curPin) + '"></div>' +
         '<div class="tiny muted" style="margin-top:6px" id="shSyncQueue"></div>' +
+        '<div class="tiny muted" style="margin-top:6px" id="shVerLine">현재 ' + APP_VERSION + ' · 원격 ' + (REMOTE_UI.version || "확인 전") + ' (' + verStatusText() + ')</div>' +
         '<div class="row-btns" style="margin-top:12px">' +
           '<button type="button" class="btn solid" id="shSyncSave">연결 · 동기화</button>' +
           '<button type="button" class="btn" id="shSyncPull">새로고침</button>' +
+          '<button type="button" class="btn" id="shSyncVer">버전·업데이트</button>' +
           '<a class="btn" href="' + SYNC_CFG.sheetUrl + '" target="_blank" rel="noopener" style="text-decoration:none;text-align:center">시트 열기</a>' +
         '</div>'
       );
@@ -3516,6 +4226,9 @@ window.addEventListener("resize", function(){ clearTimeout(window.__wr); window.
         closeSheet();
         await SYNC.pull(false);
       });
+      document.getElementById("shSyncVer").addEventListener("click", function(){
+        openVersionSheet();
+      });
     });
   }
   document.addEventListener("visibilitychange", function(){
@@ -3531,9 +4244,18 @@ window.addEventListener("resize", function(){ clearTimeout(window.__wr); window.
   setInterval(function(){ if(SYNC.getQueue().length && SYNC.hasPin() && navigator.onLine !== false) SYNC.flush(true); }, 20000);
   renderScreen();
   updatePinBanner();
+  updateVerBadge();
+  try {
+    const notice = sessionStorage.getItem("kxt.boot.notice");
+    if(notice){
+      sessionStorage.removeItem("kxt.boot.notice");
+      setTimeout(function(){ toast("새 버전(" + notice + ")으로 자동 업데이트되었습니다"); }, 700);
+    }
+  } catch(e){}
   if(SYNC.getUrl() && SYNC.hasPin()) SYNC.pull(true);
   else if(SYNC.getUrl()) SYNC.setBadge("", "☁️ PIN 입력");
   else SYNC.setBadge("", "☁️ 미설정");
+  if(SYNC.getUrl()) setTimeout(function(){ checkRemoteUi(true); }, 1500);
 })();
 </script>
 </body>
