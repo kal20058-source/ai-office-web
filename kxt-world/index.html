@@ -3971,7 +3971,7 @@ function cmpVer(a, b){
   return 0;
 }
 function verStatusText(){
-  const map = { idle: "원격 확인 전", checking: "확인 중…", latest: "최신 상태", new: "새 버전 있음", updated: "업데이트 적용됨", offline: "오프라인 · 내장 버전으로 동작" };
+  const map = { idle: "원격 확인 전", checking: "확인 중…", latest: "최신 상태", new: "새 버전 있음", updated: "업데이트 적용됨", offline: "오프라인 · 내장 버전으로 동작", unsupported: "서버 구버전 · Code.gs 배포 필요" };
   return map[REMOTE_UI.state] || "—";
 }
 function updateVerBadge(){
@@ -3983,6 +3983,7 @@ function updateVerBadge(){
   else if(REMOTE_UI.state === "latest") txt = APP_VERSION + " · 최신";
   else if(REMOTE_UI.state === "new") txt = APP_VERSION + " → " + REMOTE_UI.version;
   else if(REMOTE_UI.state === "offline") txt = APP_VERSION + " · 오프라인";
+  else if(REMOTE_UI.state === "unsupported") txt = APP_VERSION + " · 서버 업데이트 필요";
   b.textContent = txt;
   b.setAttribute("data-state", REMOTE_UI.state);
   b.title = "앱 버전 " + APP_VERSION + (REMOTE_UI.version ? " · 원격 " + REMOTE_UI.version + " (" + verStatusText() + ")" : " · 누르면 업데이트 확인");
@@ -4006,7 +4007,16 @@ async function checkRemoteUi(auto){
   REMOTE_UI.state = "checking"; updateVerBadge();
   try {
     const data = await fetchUiBundle(url, true);
-    if(!data || !data.ok) throw new Error((data && data.error) || "no_ok");
+    if(!data || !data.ok){
+      const err = String((data && data.error) || "no_ok");
+      if(err === "invalid_pin"){
+        REMOTE_UI.state = "unsupported";
+        REMOTE_UI.error = "서버(Code.gs)가 action=ui 를 아직 모릅니다 · 새 Code.gs 로 바꾸고 다시 배포하면 자동 업데이트가 켜집니다";
+        REMOTE_CHECKING = false; updateVerBadge();
+        return REMOTE_UI;
+      }
+      throw new Error(err);
+    }
     REMOTE_UI.version = String(data.version || "");
     REMOTE_UI.hash = String(data.hash || "");
     REMOTE_UI.build = String(data.build || "");
