@@ -9,6 +9,7 @@ let mode = "meeting";           // "meeting" | "one-on-one"
 let oneOnOneTarget = null;
 let meetingTurns = Number(sessionStorage.getItem("ai-office-turns") || 12);
 let discussionMode = sessionStorage.getItem("ai-office-discuss") || "free"; // "free" | "round"
+let visibilityMode = sessionStorage.getItem("ai-office-visibility") || "public"; // "public" | "private"
 let activeMeetingId = null;
 let pollTimer = null;
 let lastItems = [];             // 대화 저장용 최근 피드
@@ -44,6 +45,13 @@ function showRoom(email) {
   $("#login-gate").hidden = true;
   $("#room").hidden = false;
   $("#who").textContent = email || "";
+  // 새 비서 슬롯 이름도 표시되도록 레지스트리를 한 번 읽어 온다(실패해도 무시).
+  api("/api/chat/agents").then((data) => {
+    for (const a of data.agents || []) {
+      if (!NAMES[a.source]) NAMES[a.source] = a.name;
+      if (!AVATARS[a.source]) AVATARS[a.source] = "🤖";
+    }
+  }).catch(() => {});
   refreshFeed();
   pollTimer = setInterval(refreshFeed, 5000);
 }
@@ -78,6 +86,8 @@ window.addEventListener("load", () => {
     p.classList.toggle("on", Number(p.dataset.turns) === meetingTurns));
   $$(".discuss").forEach((b) =>
     b.classList.toggle("on", b.dataset.discuss === discussionMode));
+  $$(".vis").forEach((b) =>
+    b.classList.toggle("on", b.dataset.vis === visibilityMode));
   if (sessionToken) { showRoom(""); return; }
   const init = () => {
     if (!window.google?.accounts?.id) { setTimeout(init, 300); return; }
@@ -125,6 +135,13 @@ $$(".discuss").forEach((btn) =>
     discussionMode = btn.dataset.discuss;
     sessionStorage.setItem("ai-office-discuss", discussionMode);
     $$(".discuss").forEach((b) => b.classList.toggle("on", b === btn));
+  }));
+
+$$(".vis").forEach((btn) =>
+  btn.addEventListener("click", () => {
+    visibilityMode = btn.dataset.vis;
+    sessionStorage.setItem("ai-office-visibility", visibilityMode);
+    $$(".vis").forEach((b) => b.classList.toggle("on", b === btn));
   }));
 
 $("#end-btn").addEventListener("click", async () => {
@@ -268,6 +285,12 @@ function bubble(source, text, item, pending = false) {
       ? `발언 ${item.turn_index}/${item.meeting_turns}`
       : `회의 ${item.turn_index}/${item.meeting_turns}`;
     meta.appendChild(badge);
+  }
+  if (item.visibility === "private") {
+    const lock = document.createElement("span");
+    lock.className = "badge private";
+    lock.textContent = "🔒 비공개";
+    meta.appendChild(lock);
   }
   if (!pending) meta.appendChild(replyButton(item, NAMES[source], text));
   const body = document.createElement("div");
@@ -462,13 +485,15 @@ $("#composer").addEventListener("submit", async (event) => {
   let payload;
   if (mode === "one-on-one") {
     payload = { message, participants: [oneOnOneTarget], meeting_turns: 1,
-                target: oneOnOneTarget, agenda_id: selectedAgendaId };
+                target: oneOnOneTarget, agenda_id: selectedAgendaId,
+                visibility: visibilityMode };
   } else {
     const participants = selectedParticipants();
     if (!participants.length) { setStatus("참가 비서를 한 명 이상 선택하세요."); return; }
     payload = { message, participants, mode: discussionMode,
                 meeting_turns: meetingTurns, target: null,
                 meeting_id: activeMeetingId,
+                visibility: visibilityMode,
                 // 진행 중 회의 개입에는 안건을 새로 붙이지 않는다
                 agenda_id: activeMeetingId ? null : selectedAgendaId };
   }

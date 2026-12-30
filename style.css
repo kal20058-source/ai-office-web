@@ -96,6 +96,12 @@ button.toggle.claude.on   { background: var(--peach); border-color: var(--coral)
 button.toggle.gpt.on      { background: var(--line); border-color: var(--muted); }
 button.toggle:not(.on)  { opacity: .45; text-decoration: line-through; }
 button.mode.on, button.pill.on { background: var(--navy); color: #fff; border-color: var(--navy); }
+button.vis {
+  border: 1px solid var(--line); background: #fff; border-radius: 999px;
+  padding: 5px 12px; font-size: 13px; cursor: pointer; color: var(--ink);
+}
+button.vis.on[data-vis="public"]  { background: var(--mint); border-color: var(--lime-deep); }
+button.vis.on[data-vis="private"] { background: var(--peach); border-color: var(--coral); }
 #extend-btn { background: var(--cream); border-color: var(--lime-deep); font-weight: 700; }
 
 header, #briefing, #controls, #status-line, #composer { flex: none; }
@@ -135,6 +141,7 @@ header, #briefing, #controls, #status-line, #composer { flex: none; }
   display: inline-block; font-size: 11px; background: rgba(20,27,60,.08);
   border-radius: 999px; padding: 1px 8px; margin-left: 6px; vertical-align: 1px;
 }
+.badge.private { background: var(--navy); color: #fff; }
 .bubble.pending { color: var(--muted); font-style: italic; }
 
 #status-line { margin: 0; padding: 4px 16px; font-size: 13px; color: var(--muted); min-height: 22px; }
