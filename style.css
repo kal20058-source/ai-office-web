@@ -56,6 +56,14 @@ button { font-family: inherit; letter-spacing: -0.01em; }
   margin: 0 auto;
   background: var(--bg);
 }
+/* 세로 1단(모바일·좁은 화면): #layout 안에서 #top-panels가 먼저, 대화·입력창이 뒤에 온다 */
+#layout {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+#left-col, #right-col { display: contents; }
 header {
   display: flex; align-items: center; gap: 10px;
   padding: 12px 18px; background: var(--navy); color: #fff;
@@ -70,6 +78,16 @@ header h1 {
   border-radius: 999px; padding: 5px 14px; cursor: pointer; font-size: 13px;
 }
 #logout:hover { border-color: var(--lime); color: var(--lime); }
+#split-toggle {
+  display: none; align-items: center; gap: 2px; flex: none;
+  background: var(--navy-2); border-radius: 999px; padding: 2px;
+}
+#split-toggle .split-opt {
+  border: none; background: transparent; color: var(--sky);
+  font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 999px;
+  cursor: pointer;
+}
+#split-toggle .split-opt.on { background: var(--lime); color: var(--navy); }
 
 #controls { padding: 8px 12px; background: #fff; border-bottom: 1px solid var(--line); }
 #controls-toggle-bar { display: flex; justify-content: flex-end; padding: 4px 12px 0; background: #fff; flex: none; }
@@ -117,7 +135,24 @@ header, #briefing, #controls, #status-line, #composer { flex: none; }
 /* 대화창은 어떤 화면에서도 280px 밑으로 눌리지 않게 한다.
    상단 패널이 아무리 많아도 대화창을 줄이지 않고,
    모자란 높이는 #top-panels 스크롤(또는 페이지 스크롤)로 흘려보낸다. */
-#feed { flex: 1 1 auto; min-height: 280px; overflow-y: auto; padding: 14px 12px; -webkit-overflow-scrolling: touch; }
+#feed-wrap {
+  position: relative; display: flex; flex-direction: column;
+  flex: 1 1 auto; min-height: 280px; min-width: 0;
+}
+/* overflow-anchor: none — 폴링으로 목록이 갱신돼도 브라우저가 스크롤 위치를 임의로 붙잡지 않게 */
+#feed {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-anchor: none;
+  padding: 14px 12px; -webkit-overflow-scrolling: touch;
+}
+/* 읽던 위치 위로 새 글이 쌓일 때만 뜨는 맨 아래로 가기 버튼 */
+#new-msg-btn {
+  position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%);
+  z-index: 7; border: none; background: var(--navy); color: #fff;
+  border-radius: 999px; padding: 6px 14px; font-size: 13px; font-weight: 700;
+  cursor: pointer; box-shadow: 0 8px 20px -8px rgba(15,22,45,.5);
+  white-space: nowrap;
+}
+#new-msg-btn:hover { background: var(--navy-2); }
 .msg { display: flex; margin: 10px 0; }
 .msg.web { justify-content: flex-end; }
 .bubble {
@@ -421,6 +456,29 @@ button.tool:disabled { opacity: .45; cursor: default; }
   border-radius: 999px; width: 44px; font-size: 18px; cursor: pointer;
 }
 #attach-btn:hover { border-color: var(--lime-deep); }
+#mic-btn {
+  flex: none; border: 1px solid var(--line); background: var(--cream);
+  border-radius: 999px; width: 44px; font-size: 18px; cursor: pointer; padding: 0;
+  line-height: 1;
+}
+#mic-btn:hover { border-color: var(--lime-deep); }
+#mic-btn.listening {
+  background: var(--coral); border-color: var(--coral);
+  animation: mic-pulse 1.2s ease-in-out infinite;
+}
+#mic-btn.unsupported { opacity: .5; }
+@keyframes mic-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(255,116,82,.55); }
+  50% { box-shadow: 0 0 0 6px rgba(255,116,82,0); }
+}
+#toast {
+  position: fixed; left: 50%; bottom: 92px; transform: translateX(-50%);
+  max-width: calc(100vw - 32px); z-index: 40;
+  background: rgba(20,27,60,.94); color: #fff;
+  border-radius: 999px; padding: 9px 16px; font-size: 13px; font-weight: 600;
+  box-shadow: 0 10px 24px -10px rgba(15,22,45,.6);
+  pointer-events: none; text-align: center;
+}
 #attach-bar {
   display: flex; flex-wrap: wrap; gap: 6px; flex: none;
   background: var(--cream); border-top: 1px solid var(--lime-deep);
@@ -456,29 +514,52 @@ button.tool:disabled { opacity: .45; cursor: default; }
 .attach-file:hover { border-color: var(--lime-deep); }
 @media (max-width: 480px) {
   #attach-btn { width: 38px; font-size: 16px; }
+  #mic-btn { width: 38px; font-size: 16px; }
   .attach-image { max-height: 240px; }
 }
 
-/* 제작자 크레딧 */
+/* 제작자 크레딧 — 임경만 님 개인 비서실 */
 #creator-credit, .creator-credit-gate {
   display: flex; align-items: center; justify-content: center; gap: 8px;
   padding: 6px 12px; font-size: 12.5px; color: var(--muted); flex: none;
 }
 #creator-credit { border-top: 1px solid var(--line); background: var(--cream); }
 .creator-credit-gate { margin-top: 28px; }
-#creator-credit img, .creator-credit-gate img {
-  width: 28px; height: 28px; border-radius: 50%; object-fit: cover;
-  border: 2px solid var(--lime);
-}
 #creator-credit strong, .creator-credit-gate strong { color: var(--navy); font-weight: 800; }
-#creator-credit a, .creator-credit-gate a {
-  color: var(--navy); font-weight: 700; text-decoration: none;
-  background: var(--lime); border-radius: 999px; padding: 2px 10px;
-}
-#creator-credit a:hover, .creator-credit-gate a:hover { background: var(--lime-deep); }
 
 /* 제목 앞 피클·뮤즈(졸리)·그록봇 로고 */
 h1 .title-logos { display: inline-flex; align-items: center; gap: 4px; vertical-align: -6px; margin-right: 2px; }
 h1 .title-logos img { width: 26px; height: 26px; display: block; }
 #login-gate h1 .title-logos img { width: 34px; height: 34px; }
 @media (max-width: 480px) { header h1 .title-logos img { width: 22px; height: 22px; } }
+
+/* 데스크톱 좌우 2단: 960px 이상에서 왼쪽 대화 / 오른쪽 현황·결론·안건·설정 패널이
+   각자 뷰포트 높이에 고정되고 안에서 따로 스크롤된다. 50:50·60:40 비율은 헤더 버튼으로 전환. */
+@media (min-width: 960px) {
+  #room { max-width: none; }
+  #split-toggle { display: inline-flex; }
+  #layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    gap: 12px;
+    padding: 12px;
+    overflow: hidden;
+  }
+  #layout.split-50 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  #layout.split-60 { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+  #left-col, #right-col {
+    display: flex; flex-direction: column;
+    min-width: 0; min-height: 0; overflow: hidden;
+    border: 1px solid var(--line); border-radius: var(--radius-lg);
+  }
+  #left-col { order: 1; background: var(--bg); }
+  #right-col { order: 2; background: #fff; }
+  #feed-wrap { min-height: 0; }
+  #top-panels { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+  /* 오른쪽 단에서는 바깥 스크롤 하나로 합쳐 각 카드의 내부 최대 높이를 풀어 준다 */
+  #briefing-grid, #conclusion-grid { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+  #briefing-grid, #conclusion-grid, #agenda-list { max-height: none; overflow: visible; }
+  #composer { position: static; }
+  #creator-credit { padding: 4px 12px; }
+}

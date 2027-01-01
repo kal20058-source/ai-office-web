@@ -60,6 +60,8 @@ function logout() {
   sessionToken = "";
   sessionStorage.removeItem("ai-office-session");
   clearInterval(pollTimer);
+  stopMic();
+  resetFeedState();
   $("#room").hidden = true;
   $("#login-gate").hidden = false;
 }
@@ -102,6 +104,31 @@ window.addEventListener("load", () => {
 });
 
 $("#logout").addEventListener("click", logout);
+
+// ------------------------------------------------------------------ 좌우 비율 (데스크톱)
+
+const SPLIT_KEY = "ai-office-split-ratio";
+let splitRatio = localStorage.getItem(SPLIT_KEY) === "60" ? "60" : "50";
+
+function applySplitRatio() {
+  const layout = $("#layout");
+  if (!layout) return;
+  layout.classList.toggle("split-60", splitRatio === "60");
+  layout.classList.toggle("split-50", splitRatio !== "60");
+  $$(".split-opt").forEach((b) => {
+    const on = b.dataset.split === splitRatio;
+    b.classList.toggle("on", on);
+    b.setAttribute("aria-pressed", String(on));
+  });
+}
+
+$$(".split-opt").forEach((btn) =>
+  btn.addEventListener("click", () => {
+    splitRatio = btn.dataset.split === "60" ? "60" : "50";
+    localStorage.setItem(SPLIT_KEY, splitRatio);
+    applySplitRatio();
+  }));
+applySplitRatio();
 
 // ------------------------------------------------------------------ 컨트롤
 
@@ -174,30 +201,140 @@ function selectedParticipants() {
 
 function setStatus(text) { $("#status-line").textContent = text; }
 
+// 피드 렌더링: 5초 폴링마다 전체 innerHTML을 갈아끼우지 않고
+// 메시지 id 기준으로 바뀐 항목만 교체해 읽던 위치가 튀지 않게 한다.
+const feedNodes = new Map();      // key -> { el, sig }
+let feedVisibleKeys = new Set();  // 직전 렌더에서 보이던 항목 key
+let feedInitialized = false;      // 첫 렌더 전에는 무조건 맨 아래로
+let forceFeedScroll = false;      // 내가 보낸 직후처럼 강제로 맨 아래로 갈 때
+const NEAR_BOTTOM_PX = 120;
+
+function feedKey(item, index) {
+  return item.id != null ? `id:${item.id}` : `idx:${index}`;
+}
+
+function feedItemSig(item) {
+  return JSON.stringify([
+    item.kind || "", item.source || "", item.message || "", item.reply || "",
+    item.passed ? 1 : 0, item.status || "", item.turn_index || 0,
+    item.meeting_turns || 0, item.mode || "", item.visibility || "",
+    item.reply_to || "", item.reply_quote || null, item.attachments || [],
+    item.created_at || "", item.replied_at || "", item.conclusion || null,
+  ]);
+}
+
+function feedItemRenderable(item) {
+  if (item.kind === "conclusion" || item.kind === "summary") return true;
+  if (item.source === "web") return true;
+  if (item.passed) return true;
+  if (item.reply || (item.attachments || []).length) return true;
+  return item.status === "pending";
+}
+
+function feedElementFor(item) {
+  if (item.kind === "conclusion") return conclusionFeedCard(item);
+  if (item.kind === "summary") return summaryCard(item);
+  if (item.source === "web") return bubble("web", item.message, item);
+  if (item.passed) return passBadge(item.source);
+  if (item.reply || (item.attachments || []).length) {
+    return bubble(item.source, item.reply || "", item);
+  }
+  return bubble(item.source, "답변을 준비하고 있어요…", item, true);
+}
+
+function feedNearBottom(feed) {
+  return feed.scrollHeight - feed.scrollTop - feed.clientHeight <= NEAR_BOTTOM_PX;
+}
+
+function showNewMsgButton() { $("#new-msg-btn").hidden = false; }
+function hideNewMsgButton() { $("#new-msg-btn").hidden = true; }
+
+function resetFeedState() {
+  feedNodes.clear();
+  feedVisibleKeys = new Set();
+  feedInitialized = false;
+  forceFeedScroll = false;
+  hideNewMsgButton();
+  const feed = $("#feed");
+  if (feed) feed.innerHTML = "";
+}
+
+function renderFeedItems(items) {
+  const feed = $("#feed");
+  const hadFirstRender = feedInitialized;
+  const prevScrollTop = feed.scrollTop;
+  const distFromBottom = feed.scrollHeight - feed.scrollTop - feed.clientHeight;
+  const wasNearBottom = !hadFirstRender || forceFeedScroll ||
+    distFromBottom <= NEAR_BOTTOM_PX;
+
+  const desired = [];
+  items.forEach((item, index) => {
+    if (!feedItemRenderable(item)) return;
+    desired.push({ key: feedKey(item, index), sig: feedItemSig(item), item });
+  });
+  const desiredKeys = new Set(desired.map((d) => d.key));
+  const newKeys = desired.filter((d) => !feedVisibleKeys.has(d.key));
+
+  // 사라진 항목 제거
+  for (const [key, node] of feedNodes) {
+    if (!desiredKeys.has(key)) {
+      node.el.remove();
+      feedNodes.delete(key);
+    }
+  }
+  // 유지 / 변경분만 교체 / 새 항목 추가
+  const ordered = [];
+  for (const d of desired) {
+    let node = feedNodes.get(d.key);
+    if (node && node.sig !== d.sig) {
+      const fresh = feedElementFor(d.item);
+      if (node.el.parentNode) node.el.replaceWith(fresh);
+      node.el = fresh;
+      node.sig = d.sig;
+    } else if (!node) {
+      node = { el: feedElementFor(d.item), sig: d.sig };
+      feedNodes.set(d.key, node);
+    }
+    ordered.push(node.el);
+  }
+  // 순서가 어긋난 자리만 제자리로 (그대로인 노드는 건드리지 않는다)
+  for (let i = 0; i < ordered.length; i++) {
+    const want = ordered[i];
+    const current = feed.children[i];
+    if (current !== want) feed.insertBefore(want, current || null);
+  }
+  while (feed.children.length > ordered.length) feed.lastElementChild.remove();
+
+  if (!hadFirstRender || wasNearBottom) {
+    // 최신 글이 아래에 쌓이는 구조 — 맨 아래로 내린다
+    feed.scrollTop = feed.scrollHeight;
+    hideNewMsgButton();
+  } else {
+    // 위쪽 글을 읽는 중이면 읽던 위치를 그대로 지킨다
+    feed.scrollTop = prevScrollTop;
+    if (newKeys.length) showNewMsgButton();
+  }
+  forceFeedScroll = false;
+  feedVisibleKeys = desiredKeys;
+  feedInitialized = true;
+}
+
+$("#new-msg-btn").addEventListener("click", () => {
+  const feed = $("#feed");
+  hideNewMsgButton();
+  if (feed.scrollTo) feed.scrollTo({ top: feed.scrollHeight, behavior: "smooth" });
+  else feed.scrollTop = feed.scrollHeight;
+});
+$("#feed").addEventListener("scroll", () => {
+  if (feedNearBottom($("#feed"))) hideNewMsgButton();
+}, { passive: true });
+
 function renderFeed(data) {
   lastItems = data.items || [];
   renderBriefing(data);
   renderConclusion(data);
   renderAgendas(data.agendas || []);
-  const feed = $("#feed");
-  const nearBottom = feed.scrollHeight - feed.scrollTop - feed.clientHeight < 120;
-  feed.innerHTML = "";
-
-  for (const item of data.items) {
-    if (item.kind === "conclusion") {
-      feed.appendChild(conclusionFeedCard(item));
-    } else if (item.kind === "summary") {
-      feed.appendChild(summaryCard(item));
-    } else if (item.source === "web") {
-      feed.appendChild(bubble("web", item.message, item));
-    } else if (item.passed) {
-      feed.appendChild(passBadge(item.source));
-    } else if (item.reply || (item.attachments || []).length) {
-      feed.appendChild(bubble(item.source, item.reply || "", item));
-    } else if (item.status === "pending") {
-      feed.appendChild(bubble(item.source, "답변을 준비하고 있어요…", item, true));
-    }
-  }
+  renderFeedItems(lastItems);
 
   const active = data.active_meetings || [];
   activeMeetingId = active.length ? active[active.length - 1].meeting_id : null;
@@ -218,9 +355,8 @@ function renderFeed(data) {
   } else {
     setStatus("");
   }
-  if (nearBottom) feed.scrollTop = feed.scrollHeight;
 
-  const unacked = data.items.filter((i) => !i.acked && i.status === "done").map((i) => i.id);
+  const unacked = lastItems.filter((i) => !i.acked && i.status === "done").map((i) => i.id);
   if (unacked.length) {
     api("/api/chat/ack", { method: "POST", body: JSON.stringify({ ids: unacked }) })
       .catch(() => {});
@@ -474,6 +610,116 @@ $("#input").addEventListener("paste", (event) => {
   }
 });
 
+// ------------------------------------------------------------------ 음성 입력 (마이크)
+
+const SpeechRecognitionCtor = window.SpeechRecognition || window.webkitSpeechRecognition;
+let micRecognition = null;
+let micListening = false;
+let micPending = false;
+let micBaseText = "";
+let toastTimer = null;
+
+function showToast(text, ms = 3000) {
+  const toast = $("#toast");
+  if (!toast) return;
+  toast.textContent = text;
+  toast.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { toast.hidden = true; }, ms);
+}
+
+function micSetListening(on) {
+  micListening = on;
+  const btn = $("#mic-btn");
+  if (!btn) return;
+  btn.classList.toggle("listening", on);
+  btn.setAttribute("aria-pressed", String(on));
+  btn.title = on ? "듣는 중… 다시 누르면 멈춥니다" : "음성 입력 (마이크)";
+}
+
+function micJoin(base, spoken) {
+  const a = base.replace(/\s+$/, "");
+  const b = spoken.replace(/^\s+/, "");
+  if (!b) return base;
+  return a ? a + " " + b : b;
+}
+
+function stopMic() {
+  if (!micRecognition) { micPending = false; return; }
+  try {
+    if (micListening) micRecognition.stop();
+    else micRecognition.abort();
+  } catch (_) { /* 이미 끝난 인식 */ }
+}
+
+function startMic() {
+  const input = $("#input");
+  const rec = new SpeechRecognitionCtor();
+  micRecognition = rec;
+  micPending = true;
+  rec.lang = "ko-KR";
+  rec.interimResults = true;
+  rec.continuous = true;
+  rec.maxAlternatives = 1;
+  micBaseText = input.value;
+
+  rec.onstart = () => {
+    micPending = false;
+    micSetListening(true);
+    showToast("🎙️ 듣고 있어요. 말씀하세요. (다시 누르면 멈춤)", 2200);
+  };
+  rec.onresult = (event) => {
+    let finalText = "";
+    let interimText = "";
+    for (let i = 0; i < event.results.length; i++) {
+      const transcript = event.results[i][0].transcript;
+      if (event.results[i].isFinal) finalText += transcript;
+      else interimText += transcript;
+    }
+    input.value = micJoin(micBaseText, finalText + interimText);
+  };
+  rec.onerror = (event) => {
+    micPending = false;
+    micSetListening(false);
+    const err = event.error;
+    if (err === "not-allowed" || err === "service-not-allowed") {
+      showToast("마이크 권한이 필요해요. 주소창의 마이크 권한을 허용해 주세요.", 4000);
+    } else if (err === "no-speech") {
+      showToast("말소리가 들리지 않았어요. 다시 눌러 말씀해 주세요.");
+    } else if (err === "audio-capture") {
+      showToast("마이크를 찾을 수 없어요. 마이크 연결을 확인해 주세요.", 4000);
+    } else if (err === "network") {
+      showToast("음성 인식 서비스에 연결할 수 없어요. 잠시 뒤 다시 시도해 주세요.", 4000);
+    } else if (err !== "aborted") {
+      showToast("음성 입력이 중단됐어요. 다시 시도해 주세요.");
+    }
+  };
+  rec.onend = () => {
+    micPending = false;
+    micRecognition = null;
+    micSetListening(false);
+    $("#input").focus();
+  };
+  try {
+    rec.start();
+  } catch (err) {
+    micPending = false;
+    micRecognition = null;
+    micSetListening(false);
+    showToast("음성 입력을 시작하지 못했어요. 잠시 뒤 다시 시도해 주세요.");
+  }
+}
+
+$("#mic-btn").addEventListener("click", () => {
+  if (!SpeechRecognitionCtor) {
+    showToast("이 브라우저에서는 음성 입력을 쓸 수 없어요. 크롬·엣지에서 열어 주세요.", 4000);
+    return;
+  }
+  if (micListening || micPending) { stopMic(); return; }
+  startMic();
+});
+if (!SpeechRecognitionCtor) $("#mic-btn").classList.add("unsupported");
+
 // ------------------------------------------------------------------ 전송
 
 $("#composer").addEventListener("submit", async (event) => {
@@ -502,6 +748,7 @@ $("#composer").addEventListener("submit", async (event) => {
     payload.attachments = pendingAttachments.map((m) => m.id);
   }
 
+  stopMic();
   input.value = "";
   try {
     await api("/api/chat/send", { method: "POST", body: JSON.stringify(payload) });
@@ -509,6 +756,7 @@ $("#composer").addEventListener("submit", async (event) => {
     pendingAttachments = [];
     renderAttachBar();
     if (payload.agenda_id) selectedAgendaId = null;
+    forceFeedScroll = true;
     refreshFeed();
   } catch (err) {
     input.value = message;
@@ -774,6 +1022,7 @@ $("#clear-btn").addEventListener("click", async () => {
     clearReplyTarget();
     pendingAttachments = [];
     renderAttachBar();
+    resetFeedState();
     await refreshFeed();
     setStatus(`화면을 비웠어요. 이전 대화 ${data.hidden_items ?? 0}건은 서버에 보존돼 있습니다.`);
   } catch (err) { setStatus(err.message); }
