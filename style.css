@@ -110,6 +110,8 @@ button.toggle.click.on    { background: var(--cream); border-color: var(--lime-d
 button.toggle.butjjang.on { background: var(--peach); border-color: var(--peach); }
 button.toggle.bird.on     { background: var(--mint); border-color: var(--sky); }
 button.toggle.gemini.on   { background: var(--lilac); border-color: var(--navy-2); }
+button.toggle.unavailable { border-style: dashed; }
+button.toggle.unavailable:not(.on) { opacity: .35; }
 button.toggle.claude.on   { background: var(--peach); border-color: var(--coral); }
 button.toggle.gpt.on      { background: var(--line); border-color: var(--muted); }
 button.toggle:not(.on)  { opacity: .45; text-decoration: line-through; }
@@ -188,6 +190,19 @@ header, #briefing, #controls, #status-line, #composer { flex: none; }
   position: sticky; bottom: 0; z-index: 6;
   box-shadow: 0 -8px 18px -14px rgba(15, 22, 45, .45);
 }
+#mention-menu {
+  position: absolute; left: 12px; right: 12px; bottom: calc(100% + 6px);
+  z-index: 20; max-height: 230px; overflow-y: auto;
+  background: #fff; border: 1px solid var(--line); border-radius: var(--radius-sm);
+  box-shadow: var(--shadow); padding: 4px;
+}
+.mention-item {
+  display: flex; align-items: center; gap: 8px; width: 100%;
+  border: none; background: none; text-align: left; cursor: pointer;
+  padding: 8px 10px; border-radius: 8px; font-size: 14px; color: var(--ink);
+}
+.mention-item:hover, .mention-item.active { background: var(--cream); }
+.mention-item .mention-alias { margin-left: auto; font-size: 12px; color: var(--muted); }
 #input {
   flex: 1; resize: none; border: 1px solid var(--line); border-radius: var(--radius-md);
   padding: 10px 14px; font-size: 15px; font-family: inherit; color: var(--ink);
@@ -560,6 +575,6 @@ h1 .title-logos img { width: 26px; height: 26px; display: block; }
   /* 오른쪽 단에서는 바깥 스크롤 하나로 합쳐 각 카드의 내부 최대 높이를 풀어 준다 */
   #briefing-grid, #conclusion-grid { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
   #briefing-grid, #conclusion-grid, #agenda-list { max-height: none; overflow: visible; }
-  #composer { position: static; }
+  #composer { position: relative; }
   #creator-credit { padding: 4px 12px; }
 }

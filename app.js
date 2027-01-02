@@ -52,8 +52,26 @@ function showRoom(email) {
       if (!AVATARS[a.source]) AVATARS[a.source] = "🤖";
     }
   }).catch(() => {});
+  checkGeminiStatus();
   refreshFeed();
   pollTimer = setInterval(refreshFeed, 5000);
+}
+
+// 제미나이 서버 키(GEMINI_API_KEY) 설정 여부를 표시만 해 둔다 — 꺼져 있어도 기존 4인 동작은 그대로.
+async function checkGeminiStatus() {
+  try {
+    const resp = await fetch(CONFIG.RELAY_URL + "/healthz");
+    if (!resp.ok) return;
+    const data = await resp.json();
+    if (data.gemini !== "enabled" && data.gemini !== "disabled") return;
+    const enabled = data.gemini === "enabled";
+    $$('[data-agent="gemini"]').forEach((btn) => {
+      btn.classList.toggle("unavailable", !enabled);
+      btn.title = enabled
+        ? "제미나이 연결됨 — @제미나이 로 부르면 답해요"
+        : "제미나이 서버 키 미설정 (GEMINI_API_KEY) — @제미나이 호출이 꺼져 있어요";
+    });
+  } catch (_) { /* 상태 확인 실패는 무시 */ }
 }
 
 function logout() {
@@ -720,13 +738,106 @@ $("#mic-btn").addEventListener("click", () => {
 });
 if (!SpeechRecognitionCtor) $("#mic-btn").classList.add("unsupported");
 
+// ------------------------------------------------------------------ 멘션 자동 완성
+// `@`를 치면 참가 비서 이름을 추천한다. 예: @제 -> 제미나이.
+let mentionRange = null;     // { start, end, query }
+let mentionHits = [];
+let mentionIndex = 0;
+
+function mentionAgentOrder() {
+  const order = $$("#participant-row .toggle").map((b) => b.dataset.agent);
+  for (const src of Object.keys(NAMES)) {
+    if (src !== "web" && !order.includes(src)) order.push(src);
+  }
+  return order.filter((src) => NAMES[src]);
+}
+
+function findMentionQuery(input) {
+  const pos = input.selectionStart;
+  if (pos == null) return null;
+  const before = input.value.slice(0, pos);
+  const m = before.match(/(^|\s)@([^\s@]{0,20})$/);
+  if (!m) return null;
+  return { start: pos - m[2].length - 1, end: pos, query: m[2] };
+}
+
+function closeMentionMenu() {
+  mentionRange = null;
+  mentionHits = [];
+  mentionIndex = 0;
+  const menu = $("#mention-menu");
+  if (menu) { menu.hidden = true; menu.innerHTML = ""; }
+}
+
+function renderMentionMenu() {
+  const menu = $("#mention-menu");
+  if (!menu) return;
+  menu.innerHTML = "";
+  mentionHits.forEach((src, idx) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "mention-item" + (idx === mentionIndex ? " active" : "");
+    btn.setAttribute("role", "option");
+    btn.dataset.agent = src;
+    btn.textContent = `${AVATARS[src] || "🤖"} ${NAMES[src]}`;
+    const alias = document.createElement("span");
+    alias.className = "mention-alias";
+    alias.textContent = `@${NAMES[src]} · @${src}`;
+    btn.appendChild(alias);
+    btn.addEventListener("mousedown", (event) => event.preventDefault());
+    btn.addEventListener("click", () => applyMention(src));
+    menu.appendChild(btn);
+  });
+  menu.hidden = mentionHits.length === 0;
+}
+
+function updateMentionMenu() {
+  const input = $("#input");
+  const range = findMentionQuery(input);
+  if (!range) { closeMentionMenu(); return; }
+  const q = range.query.toLowerCase();
+  mentionRange = range;
+  mentionHits = mentionAgentOrder().filter((src) => {
+    if (!q) return true;
+    return (NAMES[src] || "").toLowerCase().includes(q)
+      || src.toLowerCase().includes(q);
+  }).slice(0, 8);
+  mentionIndex = Math.min(mentionIndex, Math.max(0, mentionHits.length - 1));
+  renderMentionMenu();
+}
+
+function applyMention(src) {
+  const input = $("#input");
+  if (!mentionRange) return;
+  const before = input.value.slice(0, mentionRange.start);
+  const after = input.value.slice(mentionRange.end);
+  const insert = `@${NAMES[src] || src} `;
+  input.value = before + insert + after;
+  const caret = before.length + insert.length;
+  input.focus();
+  input.setSelectionRange(caret, caret);
+  closeMentionMenu();
+}
+
+if ($("#mention-menu")) {
+  $("#input").addEventListener("input", updateMentionMenu);
+  $("#input").addEventListener("click", updateMentionMenu);
+  $("#input").addEventListener("blur", () => setTimeout(closeMentionMenu, 120));
+}
+
 // ------------------------------------------------------------------ 전송
 
 $("#composer").addEventListener("submit", async (event) => {
   event.preventDefault();
   const input = $("#input");
-  const message = input.value.trim();
+  let message = input.value.trim();
   if (!message && !pendingAttachments.length) return;
+  // 제미나이 1:1은 릴레이 규칙상 @제미나이 직접 지목이 필요하므로 멘션을 자동으로 붙인다.
+  if (mode === "one-on-one" && oneOnOneTarget === "gemini"
+      && !/@(?:제미나이|gemini)/i.test(message)) {
+    message = ("@제미나이 " + message).trim();
+  }
+  closeMentionMenu();
 
   let payload;
   if (mode === "one-on-one") {
@@ -766,6 +877,30 @@ $("#composer").addEventListener("submit", async (event) => {
 
 // Enter 전송 (Shift+Enter 줄바꿈, 한글 조합 중에는 전송 안 함)
 $("#input").addEventListener("keydown", (event) => {
+  if (mentionHits.length && !$("#mention-menu").hidden) {
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      mentionIndex = (mentionIndex + 1) % mentionHits.length;
+      renderMentionMenu();
+      return;
+    }
+    if (event.key === "ArrowUp") {
+      event.preventDefault();
+      mentionIndex = (mentionIndex - 1 + mentionHits.length) % mentionHits.length;
+      renderMentionMenu();
+      return;
+    }
+    if ((event.key === "Enter" || event.key === "Tab") && !event.isComposing) {
+      event.preventDefault();
+      applyMention(mentionHits[mentionIndex] || mentionHits[0]);
+      return;
+    }
+    if (event.key === "Escape") {
+      event.preventDefault();
+      closeMentionMenu();
+      return;
+    }
+  }
   if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
     event.preventDefault();
     $("#composer").requestSubmit();
