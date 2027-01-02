@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="비서실 액자">
+<meta name="theme-color" content="#0a0f1a">
+<title>비서실 액자 · AI 비서실</title>
+<link rel="icon" type="image/png" sizes="64x64" href="favicon.png?v=3">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=3">
+<link rel="stylesheet" href="frame.css?v=20270102a">
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script src="config.js?v=20261213k"></script>
+</head>
+<body>
+
+<div id="app">
+
+  <!-- ───────────────────────────── 상단 바: 이름 · 시계 · 날짜 · 날씨 · 설정 -->
+  <header id="topbar">
+    <div id="brand">
+      <span class="brand-mark" aria-hidden="true">🖼️</span>
+      <span class="brand-text"><strong>비서실 액자</strong><small id="brand-mode">홈서버 사진 액자</small></span>
+    </div>
+
+    <div id="clockbox" aria-label="현재 시각">
+      <div id="clock-line"><span id="clock-hm">--:--</span><span id="clock-sec" hidden>00</span></div>
+      <div id="clock-date">날짜를 불러오는 중…</div>
+    </div>
+
+    <div id="weather" hidden>
+      <span id="weather-icon" aria-hidden="true">⛅</span>
+      <div id="weather-main">
+        <div id="weather-top"><span id="weather-temp">--°</span><span id="weather-desc"></span></div>
+        <div id="weather-sub"><span id="weather-pop">강수 --%</span> · <span id="weather-hl">▲--° ▼--°</span></div>
+      </div>
+      <span id="weather-place">부산 거제동</span>
+    </div>
+
+    <div id="top-actions">
+      <button type="button" id="fs-btn" class="icon-btn" title="전체화면" aria-label="전체화면" aria-pressed="false">⛶</button>
+      <button type="button" id="settings-btn" class="icon-btn" title="설정" aria-label="설정">⚙ 설정</button>
+    </div>
+  </header>
+
+  <div id="main">
+
+    <!-- ───────────────────────────── 좌측(60%): 사진 액자 무대 -->
+    <section id="stage" aria-label="사진 액자">
+      <div id="stage-bg" aria-hidden="true"></div>
+
+      <!-- 로컬 사진 슬라이드쇼 -->
+      <div id="stage-photos" hidden>
+        <img id="photo-a" class="photo-layer" alt="">
+        <img id="photo-b" class="photo-layer" alt="">
+      </div>
+
+      <!-- 홈서버 액자 (iframe) -->
+      <iframe id="stage-frame" title="홈서버 사진 액자" hidden allowfullscreen></iframe>
+
+      <!-- 감성 배경(시계 중심 모드) -->
+      <div id="stage-ambient" hidden>
+        <div id="ambient-clock">--:--</div>
+        <div id="ambient-date"></div>
+        <div id="ambient-weather" hidden></div>
+        <div id="ambient-office">🏢 AI 비서실 · 연결 전</div>
+      </div>
+
+      <!-- 안내 카드 (혼합 콘텐츠 · 연결 실패 · 사진 없음) -->
+      <div id="stage-card" role="status" hidden>
+        <div class="card-icon" id="card-icon" aria-hidden="true">ℹ️</div>
+        <h2 id="card-title"></h2>
+        <p id="card-body"></p>
+        <p class="card-hint" id="card-hint" hidden></p>
+        <div class="card-actions" id="card-actions"></div>
+      </div>
+
+      <div id="stage-loading" hidden>홈서버 액자를 불러오는 중…</div>
+
+      <button type="button" id="stage-open-ext" title="홈서버 액자를 새 탭에서 크게 열기" hidden>↗ 새 탭으로 열기</button>
+
+      <!-- 로컬 슬라이드쇼 조작줄 -->
+      <div id="stage-controls" hidden>
+        <button type="button" id="photo-prev" title="이전 사진" aria-label="이전 사진">⏮</button>
+        <button type="button" id="photo-play" title="일시정지" aria-label="일시정지" aria-pressed="false">⏸</button>
+        <button type="button" id="photo-next" title="다음 사진" aria-label="다음 사진">⏭</button>
+        <span id="photo-count" aria-live="off">0 / 0</span>
+        <button type="button" id="photo-pick" title="사진 고르기" aria-label="사진 고르기">📁</button>
+        <button type="button" id="photo-fs" title="전체화면" aria-label="전체화면">⛶</button>
+      </div>
+    </section>
+
+    <!-- ───────────────────────────── 우측(40%): AI 비서실 라이브 -->
+    <aside id="side" aria-label="AI 비서실 라이브">
+
+      <div id="side-head">
+        <h2 class="side-title">🏢 AI 비서실 <span id="office-badge" class="badge">연결 확인 중</span></h2>
+        <div id="office-sub">릴레이 상태를 확인하고 있어요…</div>
+        <div id="office-chips" hidden>
+          <span class="chip" id="chip-meeting" hidden></span>
+          <span class="chip chip-pending" id="chip-pending" hidden></span>
+        </div>
+      </div>
+
+      <!-- 로그인 전 -->
+      <div id="login-panel" hidden>
+        <div class="login-emoji" aria-hidden="true">🔐</div>
+        <p class="login-lead">구글 계정으로 연결하면<br>비서들과의 최근 대화가 여기에 흐릅니다.</p>
+        <div id="google-btn"></div>
+        <p id="login-error" class="login-error" role="alert"></p>
+        <details id="token-details">
+          <summary>토큰으로 직접 연결</summary>
+          <div class="token-row">
+            <input id="manual-token" type="password" placeholder="대표님 토큰을 붙여넣으세요" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="대표님 토큰">
+            <button type="button" id="manual-connect">연결</button>
+          </div>
+        </details>
+      </div>
+
+      <!-- 로그인 후: 최근 대화 -->
+      <div id="live-wrap" hidden>
+        <div id="live-feed" aria-live="polite"></div>
+      </div>
+
+      <div id="side-foot">
+        <div id="side-links">
+          <button type="button" class="link-btn" id="open-room-btn" title="새 탭에서 전체 비서실 열기">🏠 전체 비서실</button>
+          <button type="button" class="link-btn" id="open-note8-btn" title="새 탭에서 간편 명령창 열기">📱 간편 명령창</button>
+          <span id="wake-hint" hidden>※ 화면 꺼짐 방지 미지원 — 태블릿 ‘화면 자동 꺼짐’을 ‘안 함’으로</span>
+        </div>
+        <form id="quick-form" hidden>
+          <select id="quick-target" aria-label="명령 대상">
+            <option value="click">🟠 딸깍이</option>
+            <option value="muse">🟣 뮤즈</option>
+            <option value="both">👥 둘 다</option>
+          </select>
+          <input id="quick-input" type="text" maxlength="2000" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="send" placeholder="딸깍이에게 한마디…" aria-label="빠른 명령">
+          <button type="submit" id="quick-send">전송</button>
+        </form>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<!-- 야간 디밍 오버레이 (클릭은 통과) -->
+<div id="night-dim" aria-hidden="true"></div>
+
+<!-- 토스트 -->
+<div id="toast" role="status" aria-live="polite" hidden></div>
+
+<!-- ───────────────────────────── 설정 모달 -->
+<div id="settings-modal" hidden>
+  <div id="settings-backdrop"></div>
+  <section class="modal" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+    <header class="modal-head">
+      <h2 id="settings-title">⚙ 설정</h2>
+      <button type="button" id="settings-close" class="modal-close" aria-label="닫기">✕</button>
+    </header>
+
+    <div class="modal-body">
+
+      <section class="set-group">
+        <h3>🖼️ 사진 액자</h3>
+        <div class="seg" role="radiogroup" aria-label="사진 모드">
+          <label><input type="radio" name="photomode" value="home"><span>홈서버 액자</span></label>
+          <label><input type="radio" name="photomode" value="local"><span>로컬 사진</span></label>
+          <label><input type="radio" name="photomode" value="clock"><span>감성 배경</span></label>
+        </div>
+
+        <label class="field" for="set-home-url">홈서버 주소 (PiGallery2 · FileBrowser · 커스텀)
+          <input id="set-home-url" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="http://100.86.7.86:8081">
+        </label>
+        <p class="hint">태블릿이 Tailscale에 연결돼 있을 때만 열려요. GitHub Pages(https)에서는 브라우저가 http 주소를 안에 넣는 것을 막아서(혼합 콘텐츠) ‘새 탭으로 액자 열기’나 ‘로컬 사진’ 모드를 씁니다.</p>
+
+        <div class="field-row">
+          <button type="button" id="set-pick-local" class="btn">📁 태블릿 사진 고르기…</button>
+          <span id="set-photo-count" class="hint-inline">선택된 사진 없음</span>
+        </div>
+
+        <div class="field-two">
+          <label class="field" for="set-slide">슬라이드 간격
+            <select id="set-slide">
+              <option value="5000">5초</option>
+              <option value="10000">10초</option>
+              <option value="30000">30초</option>
+              <option value="60000">60초</option>
+            </select>
+          </label>
+          <label class="field" for="set-fit">사진 맞춤
+            <select id="set-fit">
+              <option value="contain">전체 보이게 (여백)</option>
+              <option value="cover">화면 가득 (가장자리 잘림)</option>
+            </select>
+          </label>
+        </div>
+      </section>
+
+      <section class="set-group">
+        <h3>🌙 야간 디밍 · 번인 방지</h3>
+        <label class="check"><input type="checkbox" id="set-night-on"> 밤 시간에 자동으로 어둡게 (야간 디밍)</label>
+        <div class="field-two">
+          <label class="field" for="set-night-start">시작 시각
+            <input id="set-night-start" type="time" step="60">
+          </label>
+          <label class="field" for="set-night-end">끝 시각
+            <input id="set-night-end" type="time" step="60">
+          </label>
+        </div>
+        <label class="field" for="set-night-dim">어둡기 <output id="set-night-dim-out">60%</output>
+          <input id="set-night-dim" type="range" min="20" max="90" step="5">
+        </label>
+        <label class="check"><input type="checkbox" id="set-show-seconds"> 시계에 초 표시</label>
+        <p class="hint">시계는 번인 방지를 위해 10분마다 ±4px씩 조금씩 움직여요. 야간에는 어두운 오버레이로 눈부심을 줄입니다.</p>
+      </section>
+
+      <section class="set-group">
+        <h3>🌤️ 날씨 <small>(Open-Meteo 무료 · 30분 갱신)</small></h3>
+        <label class="check"><input type="checkbox" id="set-weather-on"> 날씨 표시</label>
+        <label class="field" for="set-weather-place">지역 이름
+          <input id="set-weather-place" type="text" maxlength="20" placeholder="부산 거제동">
+        </label>
+        <div class="field-two">
+          <label class="field" for="set-lat">위도
+            <input id="set-lat" type="number" step="0.0001" inputmode="decimal">
+          </label>
+          <label class="field" for="set-lon">경도
+            <input id="set-lon" type="number" step="0.0001" inputmode="decimal">
+          </label>
+        </div>
+        <p class="hint">기본값은 부산 거제동(35.1929, 129.0855)이에요. 인터넷이 끊기면 마지막 날씨를 그대로 두고, 값이 없으면 조용히 숨겨요.</p>
+      </section>
+
+      <section class="set-group">
+        <h3>💬 AI 비서실 라이브</h3>
+        <div class="field-two">
+          <label class="field" for="set-poll">자동 갱신 간격
+            <select id="set-poll">
+              <option value="15">15초</option>
+              <option value="30">30초</option>
+              <option value="60">60초</option>
+              <option value="120">2분</option>
+              <option value="300">5분</option>
+            </select>
+          </label>
+          <label class="field" for="set-recent">보여 줄 대화
+            <select id="set-recent">
+              <option value="5">5건</option>
+              <option value="6">6건</option>
+              <option value="7">7건</option>
+              <option value="8">8건</option>
+            </select>
+          </label>
+        </div>
+        <label class="field" for="set-relay">릴레이 주소
+          <input id="set-relay" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://ai-office-relay-nzzv.onrender.com">
+        </label>
+        <p class="hint" id="set-auth-state">로그인 전이에요.</p>
+        <div class="field-row">
+          <button type="button" id="set-logout" class="btn danger">로그아웃</button>
+          <button type="button" id="set-reset" class="btn">설정 초기화</button>
+        </div>
+      </section>
+
+      <p class="hint" id="wake-status-line"></p>
+    </div>
+  </section>
+</div>
+
+<input type="file" id="local-file-input" accept="image/*" multiple hidden>
+
+<script src="frame.js?v=20270102a"></script>
+</body>
+</html>
